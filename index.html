@@ -38,7 +38,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .build-status.show{display:block}
 .sync-bar{margin-top:10px;padding:10px;background:#111d30;border-radius:11px;border:1px solid #263957;display:none;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .sync-bar.show{display:flex}
-.scene-list{display:grid;gap:8px;margin-top:10px;max-height:280px;overflow-y:auto;padding-right:4px}
+.scene-list{display:grid;gap:8px;margin-top:10px;max-height:260px;overflow-y:auto;padding-right:4px}
 .scene-card{display:grid;grid-template-columns:28px 1fr auto;gap:9px;align-items:center;background:#09111f;border:1px solid #243652;border-radius:11px;padding:9px 10px;cursor:pointer;text-align:left;color:var(--text)}
 .scene-card.active{border-color:var(--mint);background:#122833}
 .num{width:26px;height:26px;border-radius:8px;background:#1f304d;display:grid;place-items:center;color:var(--mint);font-weight:900;font-size:11px}
@@ -80,6 +80,8 @@ canvas#reelCanvas{width:100%;height:100%;display:block}
 .theme-dot.active{border-color:#fff;transform:scale(1.15)}
 .outro-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
 .toggle-inline{display:flex;align-items:center;gap:6px;font-size:11px;color:#cde0ff;font-weight:700;cursor:pointer}
+.logo-preview-mini{width:28px;height:28px;border-radius:8px;object-fit:contain;border:1px solid #2e4366;background:#070d18;display:none}
+.logo-preview-mini.show{display:inline-block}
 .export-box{background:linear-gradient(145deg,#102333,#0c1626);border:1px solid #2c5b63;border-radius:13px;padding:13px}
 .rec-status{font-size:11px;color:var(--mint);margin-top:8px;font-weight:600}
 
@@ -119,6 +121,12 @@ canvas#reelCanvas{width:100%;height:100%;display:block}
           <input type="text" class="mini-input" id="outroCtaInput" value="Follow for more AI & Dev tools" placeholder="CTA line">
         </div>
         <div class="box-row" style="margin-top:2px">
+          <label class="file-label" for="brandLogoFile" style="padding:6px 10px;font-size:11px">🖼️ Upload Brand Logo</label>
+          <input type="file" id="brandLogoFile" accept="image/*">
+          <img id="brandLogoPreview" class="logo-preview-mini" alt="Brand Logo">
+          <button class="secondary" id="clearLogoBtn" style="padding:6px 9px;font-size:11px">Reset Logo</button>
+        </div>
+        <div class="box-row" style="margin-top:2px">
           <label class="file-label" for="outroAudioFile" style="padding:6px 10px;font-size:11px">🔊 Save/Change Outro Audio</label>
           <input type="file" id="outroAudioFile" accept="audio/*">
           <button class="secondary" id="clearOutroAudioBtn" style="padding:6px 9px;font-size:11px">Clear Audio</button>
@@ -151,7 +159,7 @@ canvas#reelCanvas{width:100%;height:100%;display:block}
           <div class="section-title" style="margin:0 0 2px">03 / Live 9:16 Smooth Canvas</div>
           <small id="sceneLabel" style="color:var(--muted)">Ready</small>
         </div>
-        <small style="color:var(--mint);font-weight:700">12 EFFECTS + GRAPH · 4K EXACT EXPORT</small>
+        <small style="color:var(--mint);font-weight:700">12 MOTION FX · 4K EXACT EXPORT</small>
       </div>
 
       <div class="workarea">
@@ -195,12 +203,12 @@ canvas#reelCanvas{width:100%;height:100%;display:block}
                 <option value="pipeline">04 · Step-by-Step Flow</option>
                 <option value="bento">05 · Bento Grid Burst</option>
                 <option value="split">06 · Dual Focus Compare</option>
-                <option value="pulse-wave">07 · Soundwave &amp; Pulse Graph</option>
-                <option value="elastic-pop">08 · Elastic Bounce + Growth Bars</option>
+                <option value="pulse-wave">07 · Aura Pulse Motion</option>
+                <option value="elastic-pop">08 · Elastic Spring Pop</option>
                 <option value="spiral-vortex">09 · Spiral Vortex Motion</option>
-                <option value="spotlight-zoom">10 · Spotlight Zoom + Telemetry</option>
-                <option value="pendulum-swing">11 · Pendulum Swing + Trend Line</option>
-                <option value="grid-cascade">12 · Diagonal Cascade + Meter</option>
+                <option value="spotlight-zoom">10 · Spotlight Zoom Motion</option>
+                <option value="pendulum-swing">11 · Pendulum Swing Motion</option>
+                <option value="grid-cascade">12 · Diagonal Cascade Motion</option>
               </select>
             </div>
           </div>
@@ -224,13 +232,15 @@ canvas#reelCanvas{width:100%;height:100%;display:block}
 <script>
 const $ = id => document.getElementById(id);
 
-const OUTRO_DURATION = 2.6;
+const OUTRO_DURATION = 2.8;
 const OUTRO_STORAGE_KEY = 'sahilcodelab_outro_audio_v1';
 const OUTRO_META_KEY = 'sahilcodelab_outro_meta_v1';
+const BRAND_LOGO_KEY = 'sahilcodelab_brand_logo_v1';
 
-const ALL_EFFECTS = [
+const CLEAN_EFFECTS = [
   'orbit', 'network', 'cards', 'pipeline', 'bento', 'split',
-  'pulse-wave', 'elastic-pop', 'spiral-vortex', 'spotlight-zoom', 'pendulum-swing', 'grid-cascade'
+  'pulse-wave', 'elastic-pop', 'spiral-vortex', 'spotlight-zoom',
+  'pendulum-swing', 'grid-cascade'
 ];
 
 const THEMES = [
@@ -274,11 +284,12 @@ let startTimePerf = 0;
 let pauseOffset = 0;
 let animFrameId = null;
 
-// Saved Outro Audio state
+// Saved Outro Audio & Custom Brand Logo state
 let outroAudioDataUrl = null;
 let outroAudioName = '';
 let outroAudioDuration = 0;
 let outroPlayedInCurrentRun = false;
+let customBrandLogoImg = null;
 
 // Reusable WebAudio graph for main & outro audio capture
 let sharedAudioCtx = null;
@@ -291,6 +302,24 @@ let iconMap = new Map();
 let prefixMap = new Map();
 const bakedIconCache = new Map();
 
+function applyBrandLogoDataUrl(dataUrl) {
+  if (!dataUrl) {
+    customBrandLogoImg = null;
+    $('brandLogoPreview').removeAttribute('src');
+    $('brandLogoPreview').classList.remove('show');
+    if (!isPlaying && !isRecording) drawFrame(pauseOffset);
+    return;
+  }
+  const img = new Image();
+  img.onload = () => {
+    customBrandLogoImg = img;
+    $('brandLogoPreview').src = dataUrl;
+    $('brandLogoPreview').classList.add('show');
+    if (!isPlaying && !isRecording) drawFrame(pauseOffset);
+  };
+  img.src = dataUrl;
+}
+
 function initOutroPersistence() {
   try {
     const savedMeta = JSON.parse(localStorage.getItem(OUTRO_META_KEY) || '{}');
@@ -298,6 +327,9 @@ function initOutroPersistence() {
     if (savedMeta.cta) $('outroCtaInput').value = savedMeta.cta;
     if (typeof savedMeta.enabled === 'boolean') $('outroEnabled').checked = savedMeta.enabled;
     if (savedMeta.audioName) outroAudioName = savedMeta.audioName;
+
+    const savedLogo = localStorage.getItem(BRAND_LOGO_KEY);
+    if (savedLogo) applyBrandLogoDataUrl(savedLogo);
 
     const savedAudio = localStorage.getItem(OUTRO_STORAGE_KEY);
     if (savedAudio) {
@@ -307,6 +339,7 @@ function initOutroPersistence() {
       $('outroAudioPlayer').onloadedmetadata = () => {
         outroAudioDuration = $('outroAudioPlayer').duration || 0;
         $('outroAudioStatus').textContent = `✅ Saved Outro Audio: ${outroAudioName || 'Custom Outro'} (${outroAudioDuration.toFixed(1)}s)`;
+        $('totalTime').textContent = getTotalDuration().toFixed(1) + 's';
       };
       $('outroAudioStatus').textContent = `✅ Saved Outro Audio: ${outroAudioName || 'Custom Outro'}`;
     }
@@ -332,6 +365,23 @@ function initOutroPersistence() {
   };
 }
 
+$('brandLogoFile').onchange = (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const dataUrl = reader.result;
+    applyBrandLogoDataUrl(dataUrl);
+    try { localStorage.setItem(BRAND_LOGO_KEY, dataUrl); } catch (err) {}
+  };
+  reader.readAsDataURL(file);
+};
+
+$('clearLogoBtn').onclick = () => {
+  applyBrandLogoDataUrl(null);
+  try { localStorage.removeItem(BRAND_LOGO_KEY); } catch (err) {}
+};
+
 $('outroAudioFile').onchange = (e) => {
   const file = e.target.files[0];
   if (!file) return;
@@ -346,6 +396,7 @@ $('outroAudioFile').onchange = (e) => {
     $('outroAudioPlayer').onloadedmetadata = () => {
       outroAudioDuration = $('outroAudioPlayer').duration || 0;
       $('outroAudioStatus').textContent = `✅ Saved Outro Audio: ${file.name} (${outroAudioDuration.toFixed(1)}s)`;
+      $('totalTime').textContent = getTotalDuration().toFixed(1) + 's';
     };
     try {
       localStorage.setItem(OUTRO_STORAGE_KEY, dataUrl);
@@ -370,6 +421,7 @@ $('clearOutroAudioBtn').onclick = () => {
   $('outroAudioPlayer').removeAttribute('src');
   try { localStorage.removeItem(OUTRO_STORAGE_KEY); } catch (e) {}
   $('outroAudioStatus').textContent = 'Outro audio cleared. Upload new audio anytime.';
+  $('totalTime').textContent = getTotalDuration().toFixed(1) + 's';
 };
 
 function initLocalIcons() {
@@ -497,10 +549,8 @@ function matchAllIconsForLine(line) {
   return foundIcons;
 }
 
-// Cycles across all 12 motion graphic effects automatically for high retention
 function chooseBestLayout(iconCount, idx) {
-  if (iconCount === 0) return ALL_EFFECTS[idx % ALL_EFFECTS.length];
-  return ALL_EFFECTS[idx % ALL_EFFECTS.length];
+  return CLEAN_EFFECTS[idx % CLEAN_EFFECTS.length];
 }
 
 async function buildScenes() {
@@ -513,7 +563,7 @@ async function buildScenes() {
   $('exportBtn').disabled = true;
   $('stageLoader').classList.add('show');
   $('buildStatus').classList.add('show');
-  $('buildStatus').textContent = '⏳ Matching keywords, 12 effects & pre-baking SVG bitmaps...';
+  $('buildStatus').textContent = '⏳ Matching keywords & pre-baking SVG bitmaps...';
   $('loaderText').textContent = 'Finding & Pre-Baking Icons...';
 
   await new Promise(r => setTimeout(r, 40));
@@ -813,10 +863,19 @@ function getTotalDuration() {
 }
 
 function getCurrentTime() {
-  if (audioDuration > 0 && !$('audioPlayer').paused) {
-    return Math.min($('audioPlayer').currentTime, getTotalDuration());
+  const mainDur = getMainDuration();
+  const total = getTotalDuration();
+  const mainAudio = $('audioPlayer');
+
+  if (audioDuration > 0 && !mainAudio.paused && mainAudio.currentTime < mainDur) {
+    return Math.min(mainAudio.currentTime, total);
   }
-  return Math.min(pauseOffset + (performance.now() - startTimePerf) / 1000, getTotalDuration());
+
+  const wallElapsed = pauseOffset + (performance.now() - startTimePerf) / 1000;
+  if (audioDuration > 0 && wallElapsed < mainDur && !mainAudio.ended) {
+    return Math.min(Math.max(mainAudio.currentTime, wallElapsed), total);
+  }
+  return Math.min(wallElapsed, total);
 }
 
 function triggerOutroAudioIfNeeded(t) {
@@ -835,13 +894,14 @@ function triggerOutroAudioIfNeeded(t) {
 function startPlayback() {
   if (!scenes.length || isRecording) return;
   const total = getTotalDuration();
+  const mainDur = getMainDuration();
   if (pauseOffset >= total - 0.05) pauseOffset = 0;
-  outroPlayedInCurrentRun = pauseOffset >= getMainDuration();
+  outroPlayedInCurrentRun = pauseOffset >= mainDur;
 
   isPlaying = true;
   $('playBtn').textContent = 'Ⅱ Pause';
   startTimePerf = performance.now();
-  if (audioDuration > 0 && pauseOffset < getMainDuration()) {
+  if (audioDuration > 0 && pauseOffset < mainDur) {
     $('audioPlayer').currentTime = pauseOffset;
     $('audioPlayer').play().catch(() => {});
   }
@@ -884,67 +944,20 @@ function loop() {
   animFrameId = requestAnimationFrame(loop);
 }
 
-// Animated mini graph widget drawn inside active scenes for visual engagement
-function drawMotionGraph(ctx, t, localT, W, H, sc, th, modeIndex = 0) {
-  const gx = 72 * sc;
-  const gw = W - 144 * sc;
-  const gy = 485 * sc;
-  const gh = 64 * sc;
-
-  ctx.save();
-  ctx.globalAlpha = 0.85;
-  ctx.fillStyle = 'rgba(10, 20, 38, 0.65)';
-  ctx.strokeStyle = 'rgba(255,255,255,0.12)';
-  ctx.lineWidth = 1.5 * sc;
-  roundRect(ctx, gx, gy, gw, gh, 12 * sc);
-  ctx.fill();
-  ctx.stroke();
-
-  const bars = 14;
-  const padX = 14 * sc;
-  const usableW = gw - padX * 2;
-  const stepW = usableW / bars;
-  const barW = Math.max(4 * sc, stepW * 0.52);
-
-  for (let i = 0; i < bars; i++) {
-    const wave = 0.35 + 0.65 * Math.abs(Math.sin(t * 4.2 + i * 0.55 + modeIndex));
-    const bh = Math.max(8 * sc, (gh - 18 * sc) * wave);
-    const bx = gx + padX + i * stepW + (stepW - barW) / 2;
-    const by = gy + gh - 9 * sc - bh;
-    ctx.fillStyle = i % 3 === 0 ? th.c1 : (i % 3 === 1 ? th.c2 : th.c3);
-    roundRect(ctx, bx, by, barW, bh, 3 * sc);
-    ctx.fill();
-  }
-
-  // Trend overlay line across graph
-  ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 2 * sc;
-  ctx.beginPath();
-  for (let i = 0; i <= 12; i++) {
-    const ratio = i / 12;
-    const px = gx + padX + ratio * usableW;
-    const py = gy + gh * 0.52 - Math.sin(ratio * Math.PI * 2 + t * 3 + localT) * (gh * 0.24);
-    if (i === 0) ctx.moveTo(px, py);
-    else ctx.lineTo(px, py);
-  }
-  ctx.stroke();
-  ctx.restore();
-}
-
 function drawIconBadge(ctx, iconObj, x, y, radius, color, localT, delay, t, sc = 1, extraRot = 0, extraScale = 1) {
   const bitmap = bakedIconCache.get(iconObj.url);
   if (!bitmap) return;
 
-  const prog = Math.max(0, Math.min(1, (localT - delay) / 0.32));
+  const prog = Math.max(0, Math.min(1, (localT - delay) / 0.22));
   const ease = 1 - Math.pow(1 - prog, 3);
-  if (ease <= 0.01) return;
+  const scaleVal = Math.max(0.15, ease) * extraScale;
 
   const floatY = Math.sin(t * 3.5 + delay * 10) * 5 * sc;
   ctx.save();
   ctx.translate(x, y + floatY);
   ctx.rotate(extraRot);
-  ctx.scale(ease * extraScale, ease * extraScale);
-  ctx.globalAlpha = ease;
+  ctx.scale(scaleVal, scaleVal);
+  ctx.globalAlpha = Math.max(0.2, ease);
 
   ctx.fillStyle = color + '26';
   ctx.beginPath(); ctx.arc(0, 0, radius * 1.28, 0, Math.PI * 2); ctx.fill();
@@ -960,7 +973,6 @@ function drawIconBadge(ctx, iconObj, x, y, radius, color, localT, delay, t, sc =
   ctx.restore();
 }
 
-// Brand Outro Card + Subtle Watermark
 function drawBrandWatermark(ctx, W, H, sc, th, brandName) {
   ctx.save();
   ctx.globalAlpha = 0.65;
@@ -974,69 +986,127 @@ function drawBrandWatermark(ctx, W, H, sc, th, brandName) {
 function drawBrandOutro(ctx, outroProgress, t, W, H, sc, th) {
   const brandName = ($('outroBrandInput').value || 'SahilCodeLab').trim();
   const ctaText = ($('outroCtaInput').value || 'Follow for more AI & Dev tools').trim();
-  const pop = 1 - Math.pow(1 - Math.min(1, outroProgress * 2.4), 3);
+  const pop = 1 - Math.pow(1 - Math.min(1, outroProgress * 2.6), 3);
+  const pulse = 1 + Math.sin(t * 6) * 0.04;
+  const centerY = H * 0.39;
 
-  const grad = ctx.createRadialGradient(W * 0.5, H * 0.42, 30 * sc, W * 0.5, H * 0.5, H * 0.8);
+  const grad = ctx.createRadialGradient(W * 0.5, centerY, 30 * sc, W * 0.5, H * 0.5, H * 0.82);
   grad.addColorStop(0, th.bg1);
+  grad.addColorStop(0.55, '#0b1528');
   grad.addColorStop(1, '#04070e');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, W, H);
 
-  // Decorative animated ring
   ctx.save();
-  ctx.translate(W / 2, H * 0.42);
-  ctx.rotate(t * 0.9);
-  ctx.strokeStyle = th.c1 + '66';
+  ctx.translate(W / 2, centerY);
+  ctx.rotate(t * 1.15);
+  ctx.strokeStyle = th.c1 + '88';
   ctx.lineWidth = 3 * sc;
-  ctx.setLineDash([14 * sc, 10 * sc]);
+  ctx.setLineDash([16 * sc, 10 * sc]);
   ctx.beginPath();
-  ctx.arc(0, 0, 128 * sc * pop, 0, Math.PI * 2);
+  ctx.arc(0, 0, 134 * sc * pop, 0, Math.PI * 2);
   ctx.stroke();
   ctx.restore();
 
-  // Brand emblem circle
   ctx.save();
-  ctx.translate(W / 2, H * 0.42);
-  ctx.scale(pop, pop);
+  ctx.translate(W / 2, centerY);
+  ctx.rotate(-t * 0.8);
+  ctx.strokeStyle = th.c2 + '66';
+  ctx.lineWidth = 2 * sc;
+  ctx.setLineDash([8 * sc, 12 * sc]);
+  ctx.beginPath();
+  ctx.arc(0, 0, 162 * sc * pop, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+
+  const badges = [
+    { sym: '🔔', angle: -Math.PI * 0.75, col: th.c1 },
+    { sym: '✨', angle: -Math.PI * 0.25, col: th.c2 },
+    { sym: '❤️', angle: Math.PI * 0.25, col: th.c3 },
+    { sym: '➕', angle: Math.PI * 0.75, col: th.c1 }
+  ];
+  badges.forEach((b, idx) => {
+    const ang = b.angle + Math.sin(t * 2.2 + idx) * 0.14;
+    const bx = W / 2 + Math.cos(ang) * 142 * sc * pop;
+    const by = centerY + Math.sin(ang) * 142 * sc * pop;
+    ctx.save();
+    ctx.globalAlpha = pop;
+    ctx.fillStyle = '#0f1e36';
+    ctx.strokeStyle = b.col;
+    ctx.lineWidth = 2.5 * sc;
+    ctx.beginPath();
+    ctx.arc(bx, by, 26 * sc, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.font = `${Math.round(20 * sc)}px Inter, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(b.sym, bx, by + 1 * sc);
+    ctx.restore();
+  });
+
+  ctx.save();
+  ctx.translate(W / 2, centerY);
+  ctx.scale(pop * pulse, pop * pulse);
   ctx.fillStyle = '#0d1b30';
   ctx.strokeStyle = th.c1;
   ctx.lineWidth = 4 * sc;
   ctx.beginPath();
-  ctx.arc(0, 0, 86 * sc, 0, Math.PI * 2);
+  ctx.arc(0, 0, 88 * sc, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
-  ctx.fillStyle = th.c1;
-  ctx.font = `900 ${Math.round(44 * sc)}px Inter, sans-serif`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('✳', 0, 2 * sc);
+  if (customBrandLogoImg) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(0, 0, 74 * sc, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.drawImage(customBrandLogoImg, -74 * sc, -74 * sc, 148 * sc, 148 * sc);
+    ctx.restore();
+  } else {
+    ctx.strokeStyle = th.c1;
+    ctx.lineWidth = 4.5 * sc;
+    ctx.beginPath();
+    ctx.moveTo(0, -36 * sc);
+    ctx.lineTo(36 * sc, 0);
+    ctx.lineTo(0, 36 * sc);
+    ctx.lineTo(-36 * sc, 0);
+    ctx.closePath();
+    ctx.stroke();
+    ctx.fillStyle = th.c2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 10 * sc, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.restore();
 
-  // Brand Name
   ctx.save();
   ctx.globalAlpha = pop;
   ctx.fillStyle = '#ffffff';
-  ctx.font = `900 ${Math.round(42 * sc)}px Inter, sans-serif`;
+  ctx.font = `900 ${Math.round(40 * sc)}px Inter, sans-serif`;
   ctx.textAlign = 'center';
-  ctx.fillText(brandName, W / 2, H * 0.58);
+  ctx.fillText(brandName, W / 2, H * 0.56);
 
-  // CTA Pill
-  const pillW = Math.min(W - 80 * sc, 410 * sc);
-  const pillH = 54 * sc;
-  const pillX = (W - pillW) / 2;
-  const pillY = H * 0.64;
+  const pillW = Math.min(W - 72 * sc, 430 * sc);
+  const pillH = 60 * sc;
+  const pillY = H * 0.62;
 
-  ctx.fillStyle = th.c1 + '22';
+  ctx.save();
+  ctx.translate(W / 2, pillY + pillH / 2);
+  ctx.scale(pulse, pulse);
+  ctx.fillStyle = th.c1 + '28';
   ctx.strokeStyle = th.c1;
-  ctx.lineWidth = 2 * sc;
-  roundRect(ctx, pillX, pillY, pillW, pillH, 27 * sc);
+  ctx.lineWidth = 2.5 * sc;
+  roundRect(ctx, -pillW / 2, -pillH / 2, pillW, pillH, 30 * sc);
   ctx.fill();
   ctx.stroke();
 
   ctx.fillStyle = th.c1;
-  ctx.font = `800 ${Math.round(19 * sc)}px Inter, sans-serif`;
-  ctx.fillText(ctaText, W / 2, pillY + pillH / 2 + 6 * sc);
+  ctx.font = `800 ${Math.round(18 * sc)}px Inter, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(`➤  ${ctaText}`, 0, 1 * sc);
+  ctx.restore();
   ctx.restore();
 }
 
@@ -1057,7 +1127,6 @@ function drawFrame(t) {
 
   const brandName = ($('outroBrandInput').value || 'SahilCodeLab').trim();
 
-  // Render dedicated SahilCodeLab outro in the final outroSpan seconds
   if (outroSpan > 0 && t >= mainDur) {
     const outroProg = Math.min(1, Math.max(0, (t - mainDur) / outroSpan));
     drawBrandOutro(ctx, outroProg, t, W, H, sc, currentTheme);
@@ -1069,15 +1138,11 @@ function drawFrame(t) {
   const s = (sceneIdxAtT !== -1 ? scenes[sceneIdxAtT] : scenes[currentIdx]) || {
     caption:'ShapeMotion Pro', icons:[], layout:'orbit', tag:'READY', start:0, end:mainDur
   };
-  const fxIndex = Math.max(0, ALL_EFFECTS.indexOf(s.layout));
   const dur = Math.max(0.2, s.end - s.start);
   const localT = Math.max(0, t - s.start);
-  const easeOut = 1 - Math.pow(1 - Math.min(1, localT / 0.35), 3);
+  const easeOut = 1 - Math.pow(1 - Math.min(1, localT / 0.25), 3);
 
-  // Exact audio-locked word progression so text highlight never lags behind voiceover
-  const wordProg = (audioDuration > 0 && s.end > s.start)
-    ? Math.min(1, Math.max(0, (t - s.start) / (s.end - s.start)))
-    : Math.min(1, localT / dur);
+  const wordProg = Math.min(1, Math.max(0, localT / dur));
 
   const grad = ctx.createRadialGradient(W * 0.5, H * 0.34, 20 * sc, W * 0.5, H * 0.5, H * 0.78);
   grad.addColorStop(0, currentTheme.bg1);
@@ -1105,21 +1170,21 @@ function drawFrame(t) {
   ctx.restore();
 
   const validIcons = s.icons;
-  const cx = W / 2, cy = 315 * sc;
+  const cx = W / 2, cy = 335 * sc;
   const palette = [currentTheme.c1, currentTheme.c2, currentTheme.c3, currentTheme.c1, currentTheme.c2, currentTheme.c3];
 
   if (validIcons.length > 0) {
     if (s.layout === 'network' && validIcons.length >= 2) {
       const pts = validIcons.map((_, idx) => {
         const angle = (Math.PI * 2 * idx) / validIcons.length - Math.PI / 2 + Math.sin(t * 0.6) * 0.15;
-        const rad = (validIcons.length <= 3 ? 105 : 122) * sc;
+        const rad = (validIcons.length <= 3 ? 112 : 128) * sc;
         return { x: cx + Math.cos(angle) * rad, y: cy + Math.sin(angle) * rad };
       });
       ctx.save();
       ctx.strokeStyle = currentTheme.c2;
       ctx.lineWidth = 2.5 * sc;
       ctx.setLineDash([6 * sc, 6 * sc]);
-      ctx.globalAlpha = 0.7 * easeOut;
+      ctx.globalAlpha = 0.72;
       for (let i = 0; i < pts.length; i++) {
         const next = pts[(i + 1) % pts.length];
         ctx.beginPath(); ctx.moveTo(pts[i].x, pts[i].y); ctx.lineTo(next.x, next.y); ctx.stroke();
@@ -1128,55 +1193,52 @@ function drawFrame(t) {
         ctx.beginPath(); ctx.arc(pts[i].x + (next.x - pts[i].x) * progDot, pts[i].y + (next.y - pts[i].y) * progDot, 4.5 * sc, 0, Math.PI * 2); ctx.fill();
       }
       ctx.restore();
-      pts.forEach((pt, idx) => drawIconBadge(ctx, validIcons[idx], pt.x, pt.y, 40 * sc, palette[idx], localT, idx * 0.14, t, sc));
+      pts.forEach((pt, idx) => drawIconBadge(ctx, validIcons[idx], pt.x, pt.y, 42 * sc, palette[idx], localT, idx * 0.06, t, sc));
 
     } else if (s.layout === 'pipeline' && validIcons.length >= 2) {
       const count = Math.min(validIcons.length, 4);
-      const startY = cy - ((count - 1) * 78 * sc) / 2;
+      const startY = cy - ((count - 1) * 82 * sc) / 2;
       for (let i = 0; i < count; i++) {
         const x = cx + (i % 2 === 0 ? -55 * sc : 55 * sc);
-        const y = startY + i * 78 * sc;
+        const y = startY + i * 82 * sc;
         if (i < count - 1) {
           const nx = cx + ((i + 1) % 2 === 0 ? -55 * sc : 55 * sc);
-          const ny = startY + (i + 1) * 78 * sc;
+          const ny = startY + (i + 1) * 82 * sc;
           ctx.save();
           ctx.strokeStyle = currentTheme.c1;
           ctx.lineWidth = 3 * sc;
           ctx.setLineDash([5 * sc, 5 * sc]);
-          ctx.globalAlpha = easeOut;
           ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(nx, ny); ctx.stroke();
           ctx.restore();
         }
-        drawIconBadge(ctx, validIcons[i], x, y, 36 * sc, palette[i], localT, i * 0.2, t, sc);
+        drawIconBadge(ctx, validIcons[i], x, y, 38 * sc, palette[i], localT, i * 0.08, t, sc);
       }
 
     } else if (s.layout === 'bento' && validIcons.length >= 2) {
-      const cols = 2, boxW = 165 * sc, boxH = 98 * sc, gap = 14 * sc;
+      const cols = 2, boxW = 170 * sc, boxH = 104 * sc, gap = 14 * sc;
       const rows = Math.ceil(Math.min(validIcons.length, 4) / 2);
       const sx = cx - (cols * boxW + gap) / 2, sy = cy - (rows * boxH + (rows - 1) * gap) / 2;
       validIcons.slice(0, 4).forEach((ic, idx) => {
         const r = Math.floor(idx / 2), c = idx % 2;
         const bx = sx + c * (boxW + gap), by = sy + r * (boxH + gap);
-        const prog = Math.max(0, Math.min(1, (localT - idx * 0.15) / 0.35));
         ctx.save();
-        ctx.globalAlpha = prog;
         ctx.fillStyle = 'rgba(15, 28, 48, 0.85)';
         ctx.strokeStyle = palette[idx] + '88';
         ctx.lineWidth = 2 * sc;
         roundRect(ctx, bx, by, boxW, boxH, 16 * sc);
         ctx.fill(); ctx.stroke();
         ctx.restore();
-        drawIconBadge(ctx, ic, bx + boxW / 2, by + boxH / 2, 32 * sc, palette[idx], localT, idx * 0.15, t, sc);
+        drawIconBadge(ctx, ic, bx + boxW / 2, by + boxH / 2, 34 * sc, palette[idx], localT, idx * 0.06, t, sc);
       });
 
     } else if (s.layout === 'split' && validIcons.length >= 2) {
       ctx.save();
       ctx.strokeStyle = 'rgba(255,255,255,0.18)';
       ctx.lineWidth = 2 * sc;
-      ctx.beginPath(); ctx.moveTo(cx, cy - 100 * sc); ctx.lineTo(cx, cy + 100 * sc); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(cx, cy - 105 * sc); ctx.lineTo(cx, cy + 105 * sc); ctx.stroke();
       ctx.restore();
-      drawIconBadge(ctx, validIcons[0], cx - 105 * sc, cy, 50 * sc, currentTheme.c1, localT, 0.05, t, sc);
-      drawIconBadge(ctx, validIcons[1], cx + 105 * sc, cy, 50 * sc, currentTheme.c2, localT, 0.25, t, sc);
+      drawIconBadge(ctx, validIcons[0], cx - 105 * sc, cy, 52 * sc, currentTheme.c1, localT, 0.03, t, sc);
+      drawIconBadge(ctx, validIcons[1], cx + 105 * sc, cy, 52 * sc, currentTheme.c2, localT, 0.09, t, sc);
 
     } else if (s.layout === 'cards' && validIcons.length >= 2) {
       const count = Math.min(validIcons.length, 3);
@@ -1190,62 +1252,65 @@ function drawFrame(t) {
         ctx.fillStyle = 'rgba(13, 25, 46, 0.9)';
         ctx.strokeStyle = palette[idx];
         ctx.lineWidth = 2.5 * sc;
-        roundRect(ctx, -52 * sc, -64 * sc, 104 * sc, 128 * sc, 18 * sc);
+        roundRect(ctx, -54 * sc, -68 * sc, 108 * sc, 136 * sc, 18 * sc);
         ctx.fill(); ctx.stroke();
         ctx.restore();
-        drawIconBadge(ctx, ic, x, y, 38 * sc, palette[idx], localT, idx * 0.18, t, sc);
+        drawIconBadge(ctx, ic, x, y, 40 * sc, palette[idx], localT, idx * 0.07, t, sc);
       });
 
     } else if (s.layout === 'pulse-wave') {
-      const pulseR = (95 + Math.sin(t * 6) * 14) * sc;
+      const pulseR = (102 + Math.sin(t * 6) * 14) * sc;
       ctx.save();
       ctx.strokeStyle = currentTheme.c1 + '66';
       ctx.lineWidth = 3 * sc;
       ctx.beginPath(); ctx.arc(cx, cy, pulseR, 0, Math.PI * 2); ctx.stroke();
       ctx.restore();
-      drawIconBadge(ctx, validIcons[0], cx, cy, 52 * sc, currentTheme.c1, localT, 0, t, sc);
+      drawIconBadge(ctx, validIcons[0], cx, cy, 56 * sc, currentTheme.c1, localT, 0.02, t, sc);
 
     } else if (s.layout === 'elastic-pop') {
-      const bounce = 1 + Math.sin(localT * 11) * Math.exp(-localT * 2.5) * 0.25;
-      validIcons.slice(0, 3).forEach((ic, idx) => {
-        const x = cx + (idx - 1) * 110 * sc;
-        drawIconBadge(ctx, ic, x, cy, 42 * sc, palette[idx], localT, idx * 0.12, t, sc, 0, bounce);
+      const bounce = 1 + Math.sin(localT * 11) * Math.exp(-localT * 2.5) * 0.22;
+      const count = Math.min(validIcons.length, 3);
+      validIcons.slice(0, count).forEach((ic, idx) => {
+        const x = count === 1 ? cx : cx + (idx - (count - 1) / 2) * 112 * sc;
+        drawIconBadge(ctx, ic, x, cy, 44 * sc, palette[idx], localT, idx * 0.05, t, sc, 0, bounce);
       });
 
     } else if (s.layout === 'spiral-vortex') {
       validIcons.forEach((ic, idx) => {
-        const angle = t * 1.4 + idx * 1.3;
-        const rad = (55 + idx * 24) * sc;
-        drawIconBadge(ctx, ic, cx + Math.cos(angle) * rad, cy + Math.sin(angle) * rad, 38 * sc, palette[idx], localT, idx * 0.12, t, sc, angle * 0.25);
+        const angle = t * 1.35 + idx * 1.3;
+        const rad = (58 + idx * 24) * sc;
+        drawIconBadge(ctx, ic, cx + Math.cos(angle) * rad, cy + Math.sin(angle) * rad, 38 * sc, palette[idx], localT, idx * 0.05, t, sc, angle * 0.2);
       });
 
     } else if (s.layout === 'spotlight-zoom') {
       const zoomScale = 1 + Math.sin(t * 2.4) * 0.12;
       ctx.save();
-      const spot = ctx.createRadialGradient(cx, cy, 10 * sc, cx, cy, 150 * sc);
+      const spot = ctx.createRadialGradient(cx, cy, 10 * sc, cx, cy, 155 * sc);
       spot.addColorStop(0, currentTheme.c2 + '33');
       spot.addColorStop(1, 'transparent');
       ctx.fillStyle = spot;
-      ctx.beginPath(); ctx.arc(cx, cy, 150 * sc, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(cx, cy, 155 * sc, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
-      drawIconBadge(ctx, validIcons[0], cx, cy, 56 * sc, currentTheme.c1, localT, 0, t, sc, 0, zoomScale);
+      drawIconBadge(ctx, validIcons[0], cx, cy, 58 * sc, currentTheme.c1, localT, 0.02, t, sc, 0, zoomScale);
 
     } else if (s.layout === 'pendulum-swing') {
-      const swing = Math.sin(t * 2.8) * 0.28;
-      validIcons.slice(0, 3).forEach((ic, idx) => {
-        const x = cx + (idx - 1) * 105 * sc;
-        drawIconBadge(ctx, ic, x, cy, 40 * sc, palette[idx], localT, idx * 0.14, t, sc, swing);
+      const swing = Math.sin(t * 2.8) * 0.25;
+      const count = Math.min(validIcons.length, 3);
+      validIcons.slice(0, count).forEach((ic, idx) => {
+        const x = count === 1 ? cx : cx + (idx - (count - 1) / 2) * 108 * sc;
+        drawIconBadge(ctx, ic, x, cy, 42 * sc, palette[idx], localT, idx * 0.06, t, sc, swing);
       });
 
     } else if (s.layout === 'grid-cascade') {
-      validIcons.slice(0, 4).forEach((ic, idx) => {
-        const x = cx - 95 * sc + idx * 62 * sc;
-        const y = cy - 60 * sc + idx * 38 * sc;
-        drawIconBadge(ctx, ic, x, y, 36 * sc, palette[idx], localT, idx * 0.14, t, sc);
+      const count = Math.min(validIcons.length, 4);
+      validIcons.slice(0, count).forEach((ic, idx) => {
+        const x = cx - 90 * sc + idx * 60 * sc;
+        const y = cy - 55 * sc + idx * 36 * sc;
+        drawIconBadge(ctx, ic, x, y, 38 * sc, palette[idx], localT, idx * 0.06, t, sc);
       });
 
     } else {
-      const orbitR = 126 * sc;
+      const orbitR = 132 * sc;
       if (validIcons.length > 1) {
         ctx.save();
         ctx.translate(cx, cy);
@@ -1256,19 +1321,16 @@ function drawFrame(t) {
         ctx.beginPath(); ctx.arc(0, 0, orbitR, 0, Math.PI * 2); ctx.stroke();
         ctx.restore();
       }
-      drawIconBadge(ctx, validIcons[0], cx, cy, 54 * sc, currentTheme.c1, localT, 0, t, sc);
+      drawIconBadge(ctx, validIcons[0], cx, cy, 56 * sc, currentTheme.c1, localT, 0.02, t, sc);
       const sats = validIcons.slice(1);
       sats.forEach((ic, idx) => {
         const angle = (Math.PI * 2 * idx) / sats.length + t * 0.55;
-        drawIconBadge(ctx, ic, cx + Math.cos(angle) * orbitR, cy + Math.sin(angle) * orbitR, 34 * sc, palette[(idx + 1) % palette.length], localT, (idx + 1) * 0.15, t, sc);
+        drawIconBadge(ctx, ic, cx + Math.cos(angle) * orbitR, cy + Math.sin(angle) * orbitR, 36 * sc, palette[(idx + 1) % palette.length], localT, 0.05 + idx * 0.05, t, sc);
       });
     }
   }
 
-  // Animated graph bar for visual engagement
-  drawMotionGraph(ctx, t, localT, W, H, sc, currentTheme, fxIndex);
-
-  const textStartY = (validIcons.length > 0 ? 605 : 440) * sc;
+  const textStartY = (validIcons.length > 0 ? 575 : 420) * sc;
   drawKineticCaption(ctx, s.caption, wordProg, easeOut, W, H, currentTheme, textStartY, validIcons.length === 0, sc);
 
   ctx.fillStyle = 'rgba(255,255,255,0.12)';
@@ -1303,7 +1365,7 @@ function drawKineticCaption(ctx, text, progress, easeOut, W, H, th, baseY, isHer
   });
   if (curr.length) lines.push(curr);
 
-  const activeWordIndex = Math.min(words.length - 1, Math.floor(progress * words.length));
+  const activeWordIndex = Math.min(words.length - 1, Math.max(0, Math.floor(progress * words.length)));
   const startY = baseY + (1 - easeOut) * 18 * sc;
   ctx.globalAlpha = easeOut;
 
@@ -1363,7 +1425,6 @@ $('progressWrap').onclick = (e) => {
   drawFrame(pauseOffset);
 };
 
-// Reuse a single AudioContext & stream destination for main + outro audio
 function ensureAudioDestination() {
   if (!sharedAudioCtx) {
     sharedAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -1393,7 +1454,6 @@ function attachAudioElementToDest(audioEl, flagKey) {
   } catch (err) {}
 }
 
-// 4K EXACT-DURATION DETERMINISTIC RECORDER WITH MAIN + SAVED OUTRO AUDIO
 $('exportBtn').onclick = async () => {
   if (isRecording) return;
   if (!scenes.length) await buildScenes();
