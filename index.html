@@ -1,0 +1,1065 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ShapeMotion Pro — Smooth 60FPS Pre-Baked Engine</title>
+<style>
+:root{
+  --bg:#060a12;--panel:#0e1625;--line:#243552;
+  --text:#f4f8ff;--muted:#93a6c4;--mint:#6ef2c8;--blue:#5ca4ff;--purple:#b694ff;--amber:#ffbe5c;--pink:#ff6b9d
+}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(circle at 15% 0%,#162c4a 0,#060a12 55%);color:var(--text);font:14px/1.5 Inter,system-ui,-apple-system,Segoe UI,Arial,sans-serif}
+.app{max-width:1380px;margin:auto;padding:18px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap}
+.logo{font-size:19px;font-weight:900;letter-spacing:.6px;display:flex;align-items:center;gap:8px}
+.logo b{color:var(--mint)}
+.pill{font-size:11px;color:var(--mint);border:1px solid #2c665f;background:#0d2326;border-radius:99px;padding:6px 12px;letter-spacing:1px;font-weight:700}
+.layout{display:grid;grid-template-columns:minmax(310px,430px) 1fr;gap:18px}
+.panel,.preview-panel{background:#0e1625eb;border:1px solid var(--line);border-radius:18px;padding:17px;box-shadow:0 20px 60px #0006}
+.section-title{font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:#9ab0cf;font-weight:800;margin:0 0 9px;display:flex;justify-content:space-between;align-items:center}
+.textarea{width:100%;min-height:110px;resize:vertical;background:#080f1c;border:1px solid #2d4060;border-radius:12px;color:var(--text);padding:12px;font:14px/1.55 inherit;outline:none}
+.textarea:focus{border-color:var(--mint)}
+.box-card{margin-top:10px;background:#09111f;border:1px solid #243652;border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.box-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.file-label{background:#1b2c47;color:#eaf2ff;padding:8px 12px;border-radius:9px;font-size:12px;font-weight:700;cursor:pointer;border:1px solid #334c73;display:inline-flex;align-items:center;gap:6px}
+.file-label:hover{border-color:var(--mint)}
+input[type=file]{display:none}
+.sub-status{font-size:11px;color:var(--muted)}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+button{cursor:pointer;border:0;border-radius:10px;padding:10px 13px;font-weight:800;font-size:12px;transition:.15s transform,.15s opacity}
+button:active{transform:scale(.97)}
+button:disabled{opacity:.45;cursor:not-allowed}
+.primary{background:var(--mint);color:#061f18}
+.secondary{background:#21324e;color:#eaf2ff}
+.accent-btn{background:linear-gradient(135deg,#6ef2c8,#5ca4ff);color:#061822}
+.build-status{margin-top:9px;padding:8px 11px;border-radius:9px;background:#102235;border:1px solid #284b6b;font-size:11.5px;color:var(--mint);font-weight:700;display:none}
+.build-status.show{display:block}
+.sync-bar{margin-top:10px;padding:10px;background:#111d30;border-radius:11px;border:1px solid #263957;display:none;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.sync-bar.show{display:flex}
+.scene-list{display:grid;gap:8px;margin-top:10px;max-height:320px;overflow-y:auto;padding-right:4px}
+.scene-card{display:grid;grid-template-columns:28px 1fr auto;gap:9px;align-items:center;background:#09111f;border:1px solid #243652;border-radius:11px;padding:9px 10px;cursor:pointer;text-align:left;color:var(--text)}
+.scene-card.active{border-color:var(--mint);background:#122833}
+.num{width:26px;height:26px;border-radius:8px;background:#1f304d;display:grid;place-items:center;color:var(--mint);font-weight:900;font-size:11px}
+.scene-card strong{display:block;font-size:11.5px;color:var(--mint)}
+.scene-card small{display:block;color:var(--muted);font-size:11px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:205px}
+.time-inputs{display:flex;align-items:center;gap:4px;font-size:10px;color:#a7bad5}
+.time-inputs input{width:45px;background:#070d17;border:1px solid #2e4366;color:#fff;border-radius:6px;padding:3px 4px;font-size:11px;text-align:center}
+
+.preview-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:10px;flex-wrap:wrap}
+.workarea{display:grid;grid-template-columns:minmax(275px,345px) 1fr;gap:18px;align-items:start}
+.stage-wrap{display:flex;flex-direction:column;align-items:center}
+.stage{width:100%;max-width:340px;aspect-ratio:9/16;position:relative;overflow:hidden;border-radius:18px;background:#070d19;border:1px solid #3a5276;box-shadow:0 20px 50px #0008}
+canvas#reelCanvas{width:100%;height:100%;display:block}
+.stage-loader{position:absolute;inset:0;background:rgba(6,10,18,0.86);display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:20px;z-index:5}
+.stage-loader.show{display:flex}
+.spinner{width:34px;height:34px;border:3px solid #253b5e;border-top-color:var(--mint);border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;width:100%;justify-content:center}
+.progress{height:6px;width:100%;background:#1e2d47;border-radius:99px;overflow:hidden;margin-top:10px;cursor:pointer}
+.progress>div{height:100%;width:0;background:linear-gradient(90deg,var(--mint),var(--blue));transition:width .08s linear}
+.time-readout{font-size:11px;color:var(--muted);margin-top:6px;display:flex;justify-content:space-between;width:100%}
+
+.side-info{display:grid;gap:10px}
+.info-card{background:#09111f;border:1px solid #243652;border-radius:12px;padding:12px}
+.info-card label{display:block;color:#8ea6c7;text-transform:uppercase;letter-spacing:1px;font-size:9px;margin-bottom:6px;font-weight:700}
+.matched-pills{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.m-pill{background:#152c3b;border:1px solid #2c665f;color:var(--mint);border-radius:8px;padding:4px 8px;font-size:11px;font-weight:700;display:inline-flex;align-items:center;gap:5px}
+.m-pill img{width:15px;height:15px;filter:brightness(0) invert(1)}
+.m-pill button{background:none;color:#ff8fb3;padding:0 2px;font-size:12px}
+.search-input{width:100%;background:#070d18;border:1px solid #2e4366;color:#fff;padding:8px 10px;border-radius:8px;font-size:12px;outline:none;margin-bottom:8px}
+.search-input:focus{border-color:var(--mint)}
+.icon-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;max-height:155px;overflow-y:auto;padding-right:3px}
+.ico-chip{background:#121f36;border:1px solid #2a3e61;border-radius:9px;padding:6px 4px;color:#d6e4fa;font-size:9px;text-align:center;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;overflow:hidden}
+.ico-chip img{width:22px;height:22px;object-fit:contain;filter:brightness(0) invert(1)}
+.ico-chip span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.theme-row{display:flex;gap:8px}
+.theme-dot{width:24px;height:24px;border-radius:99px;border:2px solid #fff3;cursor:pointer}
+.theme-dot.active{border-color:#fff;transform:scale(1.15)}
+.export-box{background:linear-gradient(145deg,#102333,#0c1626);border:1px solid #2c5b63;border-radius:13px;padding:13px}
+.rec-status{font-size:11px;color:var(--mint);margin-top:8px;font-weight:600}
+
+@media(max-width:920px){.layout{grid-template-columns:1fr}.workarea{grid-template-columns:1fr}}
+</style>
+<script src="icons.js"></script>
+</head>
+<body>
+<div class="app">
+  <div class="top">
+    <div class="logo">✳ <b>SHAPE</b>MOTION <span style="color:#8ea4c4;font-weight:500">/ SMOOTH 60FPS PRE-BAKED ENGINE</span></div>
+    <div class="pill" id="topIconBadge">LOADING LOCAL ICONS...</div>
+  </div>
+
+  <div class="layout">
+    <section class="panel">
+      <div class="section-title"><span>01 / Topic / Reel Script</span><span style="color:var(--mint);font-size:10px">Pre-Bakes Icons Before Play</span></div>
+      <textarea class="textarea" id="script">Kya aapne kabhi socha hai ki ek chhota sa smartphone kaise aapke laptop, camera, watch aur headphones ko replace kar gaya? Aaj Google, Apple, YouTube aur Instagram ne poori duniya ko aapki pocket mein laa diya hai. Bas ek fast WiFi connection, battery aur sahi AI tools ke saath aap ghar baithe apna business aur brand build kar sakte ho. Toh wait mat karo, apna rocket launch karo aur future ko control karo!</textarea>
+
+      <div class="box-card">
+        <div class="box-row">
+          <label class="file-label" for="audioFile">🎙️ Upload ElevenLabs Audio (MP3/WAV)</label>
+          <input type="file" id="audioFile" accept="audio/*">
+          <button class="secondary" id="autoSyncBtn" style="padding:7px 10px;font-size:11px" disabled>⚡ Auto-Sync</button>
+        </div>
+        <div class="sub-status" id="audioStatus">ElevenLabs MP3 upload karo—voice pauses ke hisab se scenes sync honge.</div>
+        <audio id="audioPlayer" style="display:none"></audio>
+      </div>
+
+      <div class="btnrow">
+        <button class="primary" id="buildBtn">✦ Generate &amp; Prepare Smooth Reel</button>
+        <button class="secondary" id="tapSyncModeBtn">🎯 Tap-to-Sync</button>
+      </div>
+      <div class="build-status" id="buildStatus"></div>
+
+      <div class="sync-bar" id="tapSyncBar">
+        <span style="font-size:11px;color:#cde0ff">Voice sunte hue har line par dabao:</span>
+        <button class="primary" id="tapNextBtn" style="padding:7px 12px">👇 Next Scene</button>
+      </div>
+
+      <div class="section-title" style="margin-top:15px">
+        <span>02 / Scenes</span>
+        <span id="sceneCount" style="color:var(--mint)">0 scenes</span>
+      </div>
+      <div class="scene-list" id="sceneList"></div>
+    </section>
+
+    <section class="preview-panel">
+      <div class="preview-top">
+        <div>
+          <div class="section-title" style="margin:0 0 2px">03 / Live 9:16 Smooth Canvas</div>
+          <small id="sceneLabel" style="color:var(--muted)">Ready</small>
+        </div>
+        <small style="color:var(--mint);font-weight:700">PRE-BAKED BITMAPS · ZERO LAG</small>
+      </div>
+
+      <div class="workarea">
+        <div class="stage-wrap">
+          <div class="stage">
+            <canvas id="reelCanvas" width="540" height="960"></canvas>
+            <div class="stage-loader" id="stageLoader">
+              <div class="spinner"></div>
+              <div id="loaderText" style="font-weight:800;font-size:13px;color:var(--mint)">Finding &amp; Pre-Baking Icons...</div>
+              <small style="color:var(--muted)">Taaki video play aur export bilkul smooth chale</small>
+            </div>
+          </div>
+          <div class="controls">
+            <button class="primary" id="playBtn">▶ Play Reel</button>
+            <button class="secondary" id="prevBtn">←</button>
+            <button class="secondary" id="nextBtn">→</button>
+          </div>
+          <div class="progress" id="progressWrap"><div id="progressBar"></div></div>
+          <div class="time-readout">
+            <span id="currTime">0.0s</span>
+            <span id="totalTime">0.0s</span>
+          </div>
+        </div>
+
+        <div class="side-info">
+          <div class="info-card">
+            <label>Verified Icons in This Scene (Click + below to add more)</label>
+            <div class="matched-pills" id="sceneIconsPills"></div>
+            <input type="text" class="search-input" id="iconSearch" placeholder="Search icons to add manually (e.g. apple, laptop, rocket)...">
+            <div class="icon-grid" id="iconGrid"></div>
+          </div>
+
+          <div class="info-card">
+            <label>Motion Graphic Layout Style &amp; Theme</label>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+              <div class="theme-row" id="themeRow"></div>
+              <select id="layoutSelect" style="background:#132036;color:#fff;border:1px solid #2f466b;border-radius:8px;padding:6px 10px;font-size:12px;font-weight:700">
+                <option value="orbit">Style 1: Hero + Orbiting Cluster</option>
+                <option value="network">Style 2: Connected Neural Web</option>
+                <option value="cards">Style 3: Floating 3D Cards</option>
+                <option value="pipeline">Style 4: Step-by-Step Flow</option>
+                <option value="bento">Style 5: Bento Grid Burst</option>
+                <option value="split">Style 6: Dual Focus Compare</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="info-card">
+            <label>Edit Scene Caption</label>
+            <input type="text" id="editCaptionInput" style="width:100%;background:#070d18;border:1px solid #2d4263;color:#fff;padding:8px 10px;border-radius:8px;font-size:13px;font-weight:700">
+          </div>
+
+          <div class="export-box">
+            <label style="display:block;color:var(--mint);font-size:10px;font-weight:800;letter-spacing:1px;margin-bottom:5px">04 / INSTAGRAM REEL EXPORT</label>
+            <button class="accent-btn" id="exportBtn" style="width:100%;padding:12px;font-size:13px">⬇ Download Reel Video (With Sound)</button>
+            <div class="rec-status" id="recStatus"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+
+const THEMES = [
+  { name:'Cyber Mint', bg1:'#173152', bg2:'#060a12', c1:'#6ef2c8', c2:'#5ca4ff', c3:'#b694ff' },
+  { name:'Sunset Gold', bg1:'#3b1d36', bg2:'#090610', c1:'#ffbe5c', c2:'#ff6b9d', c3:'#7ce8ff' },
+  { name:'Electric Lime', bg1:'#14332b', bg2:'#050b09', c1:'#b8ff5c', c2:'#5ce1e6', c3:'#c49cff' },
+  { name:'Royal Crimson', bg1:'#3b1522', bg2:'#09050b', c1:'#ff5c7c', c2:'#ffbd59', c3:'#82aaff' }
+];
+
+const SYNONYMS = {
+  dimag: 'brain', brain: 'brain', mind: 'brain', memory: 'brain',
+  paisa: 'currency-rupee', paise: 'currency-rupee', money: 'currency-rupee', cash: 'cash', salary: 'currency-rupee', wallet: 'wallet', bank: 'building-bank', balance: 'wallet', savings: 'pig-money', investment: 'trending-up', budget: 'calculator',
+  shopping: 'shopping-cart', subscriptions: 'receipt', card: 'credit-card', emi: 'percentage',
+  time: 'clock', samay: 'clock', waqt: 'clock', second: 'stopwatch', seconds: 'stopwatch', minute: 'clock', ghanta: 'clock', hour: 'hourglass',
+  phone: 'device-mobile', smartphone: 'device-mobile', mobile: 'device-mobile', app: 'apps', reel: 'movie', reels: 'movie', video: 'video', instagram: 'brand-instagram',
+  laptop: 'device-laptop', camera: 'camera', watch: 'device-watch', headphones: 'headphones',
+  google: 'brand-google', apple: 'brand-apple', youtube: 'brand-youtube',
+  wifi: 'wifi', battery: 'battery-charging', business: 'briefcase', brand: 'award',
+  grow: 'trending-up', growth: 'trending-up', level: 'trending-up', chart: 'chart-bar', success: 'trophy', views: 'eye', followers: 'users', share: 'share',
+  goal: 'target', goals: 'target', target: 'target-arrow', focus: 'focus-2', jeet: 'trophy',
+  idea: 'bulb', secret: 'key', hack: 'wand',
+  rocket: 'rocket', shuru: 'rocket', speed: 'bolt', energy: 'bolt', fast: 'bolt',
+  ai: 'robot', robot: 'robot', supercomputer: 'cpu', code: 'code', tech: 'cpu', tools: 'tools', data: 'database',
+  signals: 'wifi', notifications: 'bell-ringing', notification: 'bell-ringing',
+  sleep: 'moon', neend: 'moon', barbaad: 'alert-triangle', distractions: 'alert-triangle',
+  heart: 'heart', dil: 'heart', love: 'heart', pyaar: 'heart', health: 'heartbeat',
+  warning: 'alert-triangle', galti: 'alert-triangle', danger: 'flame',
+  safe: 'shield-check', lock: 'lock', world: 'world', duniya: 'world', people: 'users', log: 'users',
+  morning: 'sun', subah: 'sun', water: 'droplet', paani: 'droplet', workout: 'barbell', walk: 'walk'
+};
+
+let currentTheme = THEMES[0];
+let scenes = [];
+let currentIdx = 0;
+let isPlaying = false;
+let isRecording = false;
+let tapSyncActive = false;
+let audioBuffer = null;
+let audioDuration = 0;
+let startTimePerf = 0;
+let pauseOffset = 0;
+let animFrameId = null;
+
+// Fast O(1) lookup maps so 13,539 icons NEVER lag!
+let folderIcons = [];
+let iconMap = new Map();
+let prefixMap = new Map();
+const bakedIconCache = new Map(); // Stores pre-baked high-res offscreen Canvas bitmaps
+
+function initLocalIcons() {
+  const paths = Array.isArray(window.LOCAL_ICONS) ? window.LOCAL_ICONS : [];
+  if (!paths.length) {
+    $('topIconBadge').textContent = '⚠️ icons.js NOT FOUND';
+    $('topIconBadge').style.color = '#ffbe5c';
+    return;
+  }
+  paths.sort((a, b) => (a.includes('outline') ? -1 : 1));
+  paths.forEach(relPath => {
+    const fileName = relPath.split('/').pop();
+    const cleanName = fileName.replace(/\.svg$/i, '').toLowerCase();
+    // Skip pure hex code filenames (e.g. 1f600) that never match keywords
+    if (/^[0-9a-f]{4,5}(-[0-9a-f]{4,5})*$/.test(cleanName)) return;
+
+    if (!iconMap.has(cleanName)) {
+      const item = { name: cleanName, fileName, url: relPath };
+      iconMap.set(cleanName, item);
+      folderIcons.push(item);
+
+      const firstToken = cleanName.split('-')[0];
+      if (firstToken.length >= 3 && !prefixMap.has(firstToken)) {
+        prefixMap.set(firstToken, item);
+      }
+    }
+  });
+  $('topIconBadge').textContent = `✅ ${folderIcons.length} ICONS INDEXED`;
+}
+
+// PRE-BAKE SVG INTO OFFSCREEN BITMAP CANVAS FOR ULTRA-SMOOTH 60FPS PLAYBACK
+function bakeIconBitmap(url) {
+  if (!url) return Promise.resolve(null);
+  if (bakedIconCache.has(url)) return Promise.resolve(bakedIconCache.get(url));
+
+  return fetch(url)
+    .then(r => {
+      if (!r.ok) throw new Error('Not found');
+      return r.text();
+    })
+    .then(svgText => new Promise((resolve) => {
+      if (!svgText.includes('<svg')) return resolve(null);
+      const whiteSvg = svgText
+        .replace(/stroke="currentColor"/gi, 'stroke="#ffffff"')
+        .replace(/fill="currentColor"/gi, 'fill="#ffffff"')
+        .replace(/fill="#000000"/gi, 'fill="#ffffff"')
+        .replace(/fill="#000"/gi, 'fill="#ffffff"')
+        .replace(/stroke="#000000"/gi, 'stroke="#ffffff"')
+        .replace(/stroke="#000"/gi, 'stroke="#ffffff"');
+
+      const blob = new Blob([whiteSvg], { type: 'image/svg+xml' });
+      const blobUrl = URL.createObjectURL(blob);
+      const im = new Image();
+      im.onload = () => {
+        // Rasterize once onto a crisp 128x128 offscreen canvas so drawFrame has zero SVG overhead!
+        const off = document.createElement('canvas');
+        off.width = 128;
+        off.height = 128;
+        const octx = off.getContext('2d');
+        octx.drawImage(im, 8, 8, 112, 112);
+        URL.revokeObjectURL(blobUrl);
+        bakedIconCache.set(url, off);
+        resolve(off);
+      };
+      im.onerror = () => {
+        URL.revokeObjectURL(blobUrl);
+        resolve(null);
+      };
+      im.src = blobUrl;
+    }))
+    .catch(() => null);
+}
+
+function initThemes() {
+  const tr = $('themeRow');
+  THEMES.forEach((th, i) => {
+    const d = document.createElement('div');
+    d.className = 'theme-dot' + (i === 0 ? ' active' : '');
+    d.style.background = `linear-gradient(135deg, ${th.c1}, ${th.c2})`;
+    d.title = th.name;
+    d.onclick = () => {
+      currentTheme = th;
+      document.querySelectorAll('.theme-dot').forEach(el => el.classList.remove('active'));
+      d.classList.add('active');
+      if (!isPlaying) drawFrame(pauseOffset);
+    };
+    tr.appendChild(d);
+  });
+}
+
+function splitScript(text) {
+  return text.replace(/\n+/g, '. ').replace(/\s+/g, ' ').trim()
+    .match(/[^.!?।]+[.!?।]?/g)?.map(s => s.trim()).filter(Boolean) || [];
+}
+
+// Instant O(1) lookup using Map & prefixMap
+function matchAllIconsForLine(line) {
+  if (!folderIcons.length) return [];
+
+  const rawWords = line.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(Boolean);
+  const foundIcons = [];
+  const usedNames = new Set();
+
+  const tryAdd = (candidate, sourceWord) => {
+    if (!candidate || candidate.length < 3 || usedNames.has(candidate) || foundIcons.length >= 6) return false;
+
+    let item = iconMap.get(candidate)
+      || (candidate.endsWith('s') ? iconMap.get(candidate.slice(0, -1)) : null)
+      || iconMap.get('brand-' + candidate)
+      || prefixMap.get(candidate);
+
+    if (item && !usedNames.has(item.name)) {
+      usedNames.add(item.name);
+      foundIcons.push({ name: item.name, fileName: item.fileName, url: item.url, word: sourceWord });
+      return true;
+    }
+    return false;
+  };
+
+  if (line.includes('?')) tryAdd('question-mark', '?');
+
+  for (const w of rawWords) {
+    if (SYNONYMS[w]) tryAdd(SYNONYMS[w], w);
+    else tryAdd(w, w);
+  }
+
+  return foundIcons;
+}
+
+function chooseBestLayout(iconCount, idx) {
+  if (iconCount <= 1) return 'orbit';
+  if (iconCount === 2) return 'split';
+  if (iconCount === 3) return idx % 2 === 0 ? 'pipeline' : 'cards';
+  if (iconCount === 4) return idx % 2 === 0 ? 'bento' : 'network';
+  return idx % 2 === 0 ? 'network' : 'orbit';
+}
+
+// ASYNC BUILD: Takes a moment to find & pre-bake all icons cleanly before playback!
+async function buildScenes() {
+  stopPlayback();
+  const lines = splitScript($('script').value);
+  if (!lines.length) return;
+
+  $('buildBtn').disabled = true;
+  $('playBtn').disabled = true;
+  $('exportBtn').disabled = true;
+  $('stageLoader').classList.add('show');
+  $('buildStatus').classList.add('show');
+  $('buildStatus').textContent = '⏳ Matching keywords & pre-baking SVG bitmaps...';
+  $('loaderText').textContent = 'Finding & Pre-Baking Icons...';
+
+  // Let UI paint the loader first
+  await new Promise(r => setTimeout(r, 40));
+
+  const totalWords = lines.reduce((acc, l) => acc + l.split(/\s+/).length, 0);
+  const targetTotal = audioDuration > 0 ? audioDuration : lines.reduce((acc, l) => acc + Math.max(2.6, l.split(/\s+/).length * 0.36), 0);
+
+  let cursor = 0;
+  const rawScenes = lines.map((line, i) => {
+    const words = line.split(/\s+/).length;
+    const dur = audioDuration > 0
+      ? Math.max(1.2, (words / totalWords) * targetTotal)
+      : Math.max(2.6, words * 0.38);
+    const icons = matchAllIconsForLine(line);
+    const layout = chooseBestLayout(icons.length, i);
+    const sc = {
+      line,
+      caption: line.replace(/[.!?।]+$/, ''),
+      icons,
+      layout,
+      tag: icons.length > 0 ? `${icons.length} ICONS · ${layout.toUpperCase()}` : 'KINETIC TYPOGRAPHY',
+      start: +cursor.toFixed(2),
+      end: +(cursor + dur).toFixed(2)
+    };
+    cursor += dur;
+    return sc;
+  });
+
+  if (audioDuration > 0 && rawScenes.length) rawScenes[rawScenes.length - 1].end = +audioDuration.toFixed(2);
+
+  // Pre-bake every matched icon across all scenes in parallel!
+  const uniqueUrls = [...new Set(rawScenes.flatMap(s => s.icons.map(ic => ic.url)))];
+  let bakedCount = 0;
+  await Promise.all(uniqueUrls.map(async (url) => {
+    await bakeIconBitmap(url);
+    bakedCount++;
+    $('loaderText').textContent = `Pre-Baking Icons (${bakedCount}/${uniqueUrls.length})...`;
+  }));
+
+  // Keep only icons that actually baked successfully (zero broken icons!)
+  rawScenes.forEach(s => {
+    s.icons = s.icons.filter(ic => bakedIconCache.has(ic.url));
+    s.tag = s.icons.length > 0 ? `${s.icons.length} ICONS · ${s.layout.toUpperCase()}` : 'KINETIC TYPOGRAPHY';
+  });
+
+  scenes = rawScenes;
+  currentIdx = 0;
+  pauseOffset = 0;
+
+  $('stageLoader').classList.remove('show');
+  $('buildBtn').disabled = false;
+  $('playBtn').disabled = false;
+  $('exportBtn').disabled = false;
+  $('buildStatus').textContent = `✅ Ready! ${uniqueUrls.length} icons pre-baked into memory for 60FPS smooth playback.`;
+
+  renderSceneList();
+  renderIconGrid($('iconSearch').value);
+  updateInspector();
+  drawFrame(0);
+}
+
+$('audioFile').onchange = async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  $('audioStatus').textContent = `Loading "${file.name}"...`;
+  $('audioPlayer').src = URL.createObjectURL(file);
+
+  const arrayBuf = await file.arrayBuffer();
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  audioBuffer = await ctx.decodeAudioData(arrayBuf);
+  audioDuration = audioBuffer.duration;
+
+  $('audioStatus').textContent = `✅ Loaded: ${file.name} (${audioDuration.toFixed(1)}s)`;
+  $('autoSyncBtn').disabled = false;
+  await autoSyncWithAudioPauses();
+};
+
+async function autoSyncWithAudioPauses() {
+  if (!audioBuffer) return;
+  const lines = splitScript($('script').value);
+  if (!lines.length) return;
+  if (!scenes.length || scenes.length !== lines.length) await buildScenes();
+
+  const data = audioBuffer.getChannelData(0);
+  const sr = audioBuffer.sampleRate;
+  const step = Math.floor(sr * 0.05);
+  const energies = [];
+  for (let i = 0; i < data.length; i += step) {
+    let sum = 0;
+    for (let j = 0; j < step && i + j < data.length; j++) sum += Math.abs(data[i + j]);
+    energies.push(sum / step);
+  }
+  const thresh = (Math.max(...energies) || 0.01) * 0.12;
+  const pauses = [];
+  let silStart = -1;
+  for (let i = 0; i < energies.length; i++) {
+    if (energies[i] < thresh) {
+      if (silStart === -1) silStart = i;
+    } else {
+      if (silStart !== -1 && (i - silStart) >= 5) {
+        const mid = ((silStart + i) / 2) * 0.05;
+        if (mid > 0.6 && mid < audioDuration - 0.5) pauses.push(mid);
+      }
+      silStart = -1;
+    }
+  }
+
+  const needed = scenes.length - 1;
+  let splits = [0];
+  if (pauses.length >= needed) {
+    for (let k = 1; k <= needed; k++) {
+      const ideal = (audioDuration * k) / scenes.length;
+      let best = pauses[0], bestDiff = Infinity;
+      for (const p of pauses) {
+        if (p > splits[splits.length - 1] + 0.5 && Math.abs(p - ideal) < bestDiff) {
+          best = p; bestDiff = Math.abs(p - ideal);
+        }
+      }
+      splits.push(best);
+    }
+  } else {
+    const totalWords = scenes.reduce((a, s) => a + s.line.split(/\s+/).length, 0);
+    let acc = 0;
+    for (let k = 0; k < needed; k++) {
+      acc += (scenes[k].line.split(/\s+/).length / totalWords) * audioDuration;
+      splits.push(acc);
+    }
+  }
+  splits.push(audioDuration);
+
+  for (let i = 0; i < scenes.length; i++) {
+    scenes[i].start = +splits[i].toFixed(2);
+    scenes[i].end = +splits[i + 1].toFixed(2);
+  }
+  renderSceneList();
+  updateInspector();
+  $('audioStatus').textContent = `⚡ Auto-synced ${scenes.length} scenes (${audioDuration.toFixed(1)}s)`;
+}
+
+$('autoSyncBtn').onclick = autoSyncWithAudioPauses;
+
+$('tapSyncModeBtn').onclick = () => {
+  tapSyncActive = !tapSyncActive;
+  $('tapSyncBar').classList.toggle('show', tapSyncActive);
+  if (tapSyncActive) {
+    pauseOffset = 0; currentIdx = 0;
+    if (scenes.length) scenes[0].start = 0;
+    startPlayback();
+  }
+};
+
+$('tapNextBtn').onclick = () => {
+  if (!isPlaying || currentIdx >= scenes.length - 1) return;
+  const now = getCurrentTime();
+  scenes[currentIdx].end = +now.toFixed(2);
+  scenes[currentIdx + 1].start = +now.toFixed(2);
+  currentIdx++;
+  renderSceneList();
+  updateInspector();
+};
+
+function renderSceneList() {
+  const list = $('sceneList');
+  list.innerHTML = '';
+  $('sceneCount').textContent = `${scenes.length} scenes`;
+  scenes.forEach((s, i) => {
+    const titleStr = s.icons.length ? s.icons.map(ic => ic.name).join(' + ') : 'Text Only';
+    const card = document.createElement('div');
+    card.className = 'scene-card' + (i === currentIdx ? ' active' : '');
+    card.innerHTML = `
+      <span class="num">${String(i + 1).padStart(2, '0')}</span>
+      <div>
+        <strong>${escapeHtml(titleStr)}</strong>
+        <small>${escapeHtml(s.caption)}</small>
+      </div>
+      <div class="time-inputs" onclick="event.stopPropagation()">
+        <input type="number" step="0.1" value="${s.start}" data-i="${i}" data-f="start">–
+        <input type="number" step="0.1" value="${s.end}" data-i="${i}" data-f="end">s
+      </div>
+    `;
+    card.onclick = () => {
+      stopPlayback(); currentIdx = i; pauseOffset = s.start;
+      renderSceneList(); updateInspector(); drawFrame(s.start);
+    };
+    card.querySelectorAll('input').forEach(inp => {
+      inp.onchange = (e) => {
+        scenes[+e.target.dataset.i][e.target.dataset.f] = Math.max(0, +e.target.value);
+      };
+    });
+    list.appendChild(card);
+  });
+  $('totalTime').textContent = getTotalDuration().toFixed(1) + 's';
+}
+
+function renderSceneIconPills() {
+  const wrap = $('sceneIconsPills');
+  wrap.innerHTML = '';
+  const s = scenes[currentIdx];
+  if (!s) return;
+  if (!s.icons.length) {
+    wrap.innerHTML = `<span style="font-size:11px;color:var(--muted)">Is line ke liye koi SVG nahi mila — sirf text caption dikhega.</span>`;
+    return;
+  }
+  s.icons.forEach((ic, idx) => {
+    const pill = document.createElement('div');
+    pill.className = 'm-pill';
+    pill.innerHTML = `<img src="${ic.url}" alt=""><span>${escapeHtml(ic.name)}</span><button title="Remove">×</button>`;
+    pill.querySelector('button').onclick = () => {
+      s.icons.splice(idx, 1);
+      s.tag = s.icons.length ? `${s.icons.length} ICONS · ${s.layout.toUpperCase()}` : 'KINETIC TYPOGRAPHY';
+      renderSceneIconPills();
+      renderSceneList();
+      if (!isPlaying) drawFrame(pauseOffset);
+    };
+    wrap.appendChild(pill);
+  });
+}
+
+function renderIconGrid(query = '') {
+  const grid = $('iconGrid');
+  grid.innerHTML = '';
+  if (!folderIcons.length) {
+    grid.innerHTML = `<div style="grid-column:1/-1;color:#ffbe5c;font-size:11px;padding:6px">icons.js load nahi hui!</div>`;
+    return;
+  }
+  const q = query.trim().toLowerCase();
+  const list = q
+    ? folderIcons.filter(ic => ic.name.includes(q)).slice(0, 35)
+    : ['brain','currency-rupee','clock','rocket','target','bulb','robot','trending-up','heart','brand-instagram','brand-apple','brand-google','camera','headphones','laptop']
+        .map(n => iconMap.get(n)).filter(Boolean);
+
+  list.forEach(ic => {
+    const chip = document.createElement('div');
+    chip.className = 'ico-chip';
+    chip.innerHTML = `<img src="${ic.url}" loading="lazy" alt="${escapeHtml(ic.name)}"><span>+ ${escapeHtml(ic.name)}</span>`;
+    chip.onclick = async () => {
+      const s = scenes[currentIdx];
+      if (!s || s.icons.length >= 6) return;
+      await bakeIconBitmap(ic.url);
+      if (!bakedIconCache.has(ic.url)) return;
+      s.icons.push({ name: ic.name, fileName: ic.fileName, url: ic.url, word: ic.name });
+      s.tag = `${s.icons.length} ICONS · ${s.layout.toUpperCase()}`;
+      renderSceneIconPills();
+      renderSceneList();
+      if (!isPlaying) drawFrame(pauseOffset);
+    };
+    grid.appendChild(chip);
+  });
+}
+
+let searchDebounce = null;
+$('iconSearch').oninput = (e) => {
+  clearTimeout(searchDebounce);
+  searchDebounce = setTimeout(() => renderIconGrid(e.target.value), 180);
+};
+
+function updateInspector() {
+  const s = scenes[currentIdx];
+  if (!s) return;
+  $('sceneLabel').textContent = `Scene ${currentIdx + 1}/${scenes.length} · ${s.icons.length} Icons`;
+  $('editCaptionInput').value = s.caption;
+  $('layoutSelect').value = s.layout;
+  renderSceneIconPills();
+  document.querySelectorAll('.scene-card').forEach((c, idx) => c.classList.toggle('active', idx === currentIdx));
+}
+
+$('editCaptionInput').oninput = (e) => {
+  if (scenes[currentIdx]) {
+    scenes[currentIdx].caption = e.target.value;
+    renderSceneList();
+    if (!isPlaying) drawFrame(pauseOffset);
+  }
+};
+
+$('layoutSelect').onchange = (e) => {
+  if (scenes[currentIdx]) {
+    scenes[currentIdx].layout = e.target.value;
+    scenes[currentIdx].tag = scenes[currentIdx].icons.length ? `${scenes[currentIdx].icons.length} ICONS · ${e.target.value.toUpperCase()}` : 'KINETIC TYPOGRAPHY';
+    renderSceneList();
+    if (!isPlaying) drawFrame(pauseOffset);
+  }
+};
+
+function getTotalDuration() {
+  if (audioDuration > 0) return audioDuration;
+  return scenes.length ? scenes[scenes.length - 1].end : 0;
+}
+
+function getCurrentTime() {
+  if (audioDuration > 0 && !$('audioPlayer').paused) return $('audioPlayer').currentTime;
+  return pauseOffset + (performance.now() - startTimePerf) / 1000;
+}
+
+function startPlayback() {
+  if (!scenes.length) return;
+  const total = getTotalDuration();
+  if (pauseOffset >= total - 0.05) pauseOffset = 0;
+  isPlaying = true;
+  $('playBtn').textContent = 'Ⅱ Pause';
+  startTimePerf = performance.now();
+  if (audioDuration > 0) {
+    $('audioPlayer').currentTime = pauseOffset;
+    $('audioPlayer').play();
+  }
+  loop();
+}
+
+function stopPlayback() {
+  if (isPlaying) pauseOffset = getCurrentTime();
+  isPlaying = false;
+  $('playBtn').textContent = '▶ Play Reel';
+  if (audioDuration > 0) $('audioPlayer').pause();
+  if (animFrameId) cancelAnimationFrame(animFrameId);
+}
+
+function loop() {
+  if (!isPlaying) return;
+  const t = getCurrentTime();
+  const total = getTotalDuration();
+
+  if (t >= total) {
+    drawFrame(total);
+    stopPlayback();
+    pauseOffset = 0;
+    if (isRecording) finishRecording();
+    return;
+  }
+
+  const found = scenes.findIndex(s => t >= s.start && t < s.end);
+  if (found !== -1 && found !== currentIdx) {
+    currentIdx = found;
+    updateInspector();
+  }
+  drawFrame(t);
+  animFrameId = requestAnimationFrame(loop);
+}
+
+// ULTRA-FAST BITMAP RENDERER (60 FPS SMOOTH)
+function drawIconBadge(ctx, iconObj, x, y, radius, color, localT, delay, t) {
+  const bitmap = bakedIconCache.get(iconObj.url);
+  if (!bitmap) return;
+
+  const prog = Math.max(0, Math.min(1, (localT - delay) / 0.35));
+  const ease = 1 - Math.pow(1 - prog, 3);
+  if (ease <= 0.01) return;
+
+  const floatY = Math.sin(t * 3.5 + delay * 10) * 5;
+  ctx.save();
+  ctx.translate(x, y + floatY);
+  ctx.scale(ease, ease);
+  ctx.globalAlpha = ease;
+
+  // Soft Glow Circle
+  ctx.fillStyle = color + '24';
+  ctx.beginPath(); ctx.arc(0, 0, radius * 1.28, 0, Math.PI * 2); ctx.fill();
+
+  // Glass Disc
+  ctx.fillStyle = '#0d192e';
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(0, 0, radius, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+  // Pre-baked crisp bitmap draw (zero lag!)
+  const icoSize = radius * 1.2;
+  ctx.drawImage(bitmap, -icoSize / 2, -icoSize / 2, icoSize, icoSize);
+
+  ctx.restore();
+}
+
+function drawFrame(t) {
+  const canvas = $('reelCanvas');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  const total = getTotalDuration() || 1;
+
+  $('currTime').textContent = t.toFixed(1) + 's';
+  $('progressBar').style.width = Math.min(100, (t / total) * 100) + '%';
+
+  const s = scenes[currentIdx] || { caption:'ShapeMotion Pro', icons:[], layout:'orbit', tag:'READY', start:0, end:3 };
+  const dur = Math.max(0.2, s.end - s.start);
+  const localT = Math.max(0, t - s.start);
+  const p = Math.min(1, localT / dur);
+  const easeOut = 1 - Math.pow(1 - Math.min(1, localT / 0.4), 3);
+
+  const grad = ctx.createRadialGradient(W * 0.5, H * 0.34, 20, W * 0.5, H * 0.5, H * 0.78);
+  grad.addColorStop(0, currentTheme.bg1);
+  grad.addColorStop(1, currentTheme.bg2);
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+  ctx.lineWidth = 1;
+  const shift = (t * 18) % 36;
+  for (let x = shift; x < W; x += 36) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+  for (let y = shift; y < H; y += 36) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+
+  ctx.save();
+  ctx.fillStyle = 'rgba(255,255,255,0.08)';
+  roundRect(ctx, W/2 - 110, 56, 220, 28, 14);
+  ctx.fill();
+  ctx.fillStyle = currentTheme.c1;
+  ctx.font = '800 10px Inter, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(`●  ${s.tag}`, W / 2, 74);
+  ctx.restore();
+
+  const validIcons = s.icons;
+  const cx = W / 2, cy = 335;
+  const palette = [currentTheme.c1, currentTheme.c2, currentTheme.c3, currentTheme.c1, currentTheme.c2, currentTheme.c3];
+
+  if (validIcons.length > 0) {
+    if (s.layout === 'network' && validIcons.length >= 2) {
+      const pts = validIcons.map((_, idx) => {
+        const angle = (Math.PI * 2 * idx) / validIcons.length - Math.PI / 2 + Math.sin(t * 0.6) * 0.15;
+        const rad = validIcons.length <= 3 ? 115 : 132;
+        return { x: cx + Math.cos(angle) * rad, y: cy + Math.sin(angle) * rad };
+      });
+      ctx.save();
+      ctx.strokeStyle = currentTheme.c2;
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([6, 6]);
+      ctx.globalAlpha = 0.7 * easeOut;
+      for (let i = 0; i < pts.length; i++) {
+        const next = pts[(i + 1) % pts.length];
+        ctx.beginPath(); ctx.moveTo(pts[i].x, pts[i].y); ctx.lineTo(next.x, next.y); ctx.stroke();
+        const progDot = (t * 0.9 + i * 0.3) % 1;
+        ctx.fillStyle = '#fff';
+        ctx.beginPath(); ctx.arc(pts[i].x + (next.x - pts[i].x) * progDot, pts[i].y + (next.y - pts[i].y) * progDot, 4.5, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+      pts.forEach((pt, idx) => drawIconBadge(ctx, validIcons[idx], pt.x, pt.y, 44, palette[idx], localT, idx * 0.14, t));
+
+    } else if (s.layout === 'pipeline' && validIcons.length >= 2) {
+      const count = Math.min(validIcons.length, 4);
+      const startY = cy - ((count - 1) * 92) / 2;
+      for (let i = 0; i < count; i++) {
+        const x = cx + (i % 2 === 0 ? -55 : 55);
+        const y = startY + i * 92;
+        if (i < count - 1) {
+          const nx = cx + ((i + 1) % 2 === 0 ? -55 : 55);
+          const ny = startY + (i + 1) * 92;
+          ctx.save();
+          ctx.strokeStyle = currentTheme.c1;
+          ctx.lineWidth = 3;
+          ctx.setLineDash([5, 5]);
+          ctx.globalAlpha = easeOut;
+          ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(nx, ny); ctx.stroke();
+          ctx.restore();
+        }
+        drawIconBadge(ctx, validIcons[i], x, y, 42, palette[i], localT, i * 0.22, t);
+      }
+
+    } else if (s.layout === 'bento' && validIcons.length >= 2) {
+      const cols = 2, boxW = 175, boxH = 115, gap = 16;
+      const rows = Math.ceil(Math.min(validIcons.length, 4) / 2);
+      const sx = cx - (cols * boxW + gap) / 2, sy = cy - (rows * boxH + (rows - 1) * gap) / 2;
+      validIcons.slice(0, 4).forEach((ic, idx) => {
+        const r = Math.floor(idx / 2), c = idx % 2;
+        const bx = sx + c * (boxW + gap), by = sy + r * (boxH + gap);
+        const prog = Math.max(0, Math.min(1, (localT - idx * 0.15) / 0.35));
+        ctx.save();
+        ctx.globalAlpha = prog;
+        ctx.fillStyle = 'rgba(15, 28, 48, 0.85)';
+        ctx.strokeStyle = palette[idx] + '88';
+        ctx.lineWidth = 2;
+        roundRect(ctx, bx, by, boxW, boxH, 16);
+        ctx.fill(); ctx.stroke();
+        ctx.restore();
+        drawIconBadge(ctx, ic, bx + boxW / 2, by + boxH / 2, 36, palette[idx], localT, idx * 0.15, t);
+      });
+
+    } else if (s.layout === 'split' && validIcons.length >= 2) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(cx, cy - 110); ctx.lineTo(cx, cy + 110); ctx.stroke();
+      ctx.restore();
+      drawIconBadge(ctx, validIcons[0], cx - 105, cy, 56, currentTheme.c1, localT, 0.05, t);
+      drawIconBadge(ctx, validIcons[1], cx + 105, cy, 56, currentTheme.c2, localT, 0.25, t);
+
+    } else if (s.layout === 'cards' && validIcons.length >= 2) {
+      const count = Math.min(validIcons.length, 3);
+      const offsets = count === 2 ? [-85, 85] : [-115, 0, 115];
+      const yOffs = count === 2 ? [10, -10] : [18, -22, 18];
+      validIcons.slice(0, count).forEach((ic, idx) => {
+        const x = cx + offsets[idx], y = cy + yOffs[idx];
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate((idx - 1) * 0.08);
+        ctx.fillStyle = 'rgba(13, 25, 46, 0.9)';
+        ctx.strokeStyle = palette[idx];
+        ctx.lineWidth = 2.5;
+        roundRect(ctx, -56, -72, 112, 144, 18);
+        ctx.fill(); ctx.stroke();
+        ctx.restore();
+        drawIconBadge(ctx, ic, x, y, 42, palette[idx], localT, idx * 0.18, t);
+      });
+
+    } else {
+      if (validIcons.length > 1) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(t * 0.45);
+        ctx.strokeStyle = currentTheme.c2 + '55';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([8, 10]);
+        ctx.beginPath(); ctx.arc(0, 0, 138, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      }
+      drawIconBadge(ctx, validIcons[0], cx, cy, 62, currentTheme.c1, localT, 0, t);
+      const sats = validIcons.slice(1);
+      sats.forEach((ic, idx) => {
+        const angle = (Math.PI * 2 * idx) / sats.length + t * 0.55;
+        drawIconBadge(ctx, ic, cx + Math.cos(angle) * 138, cy + Math.sin(angle) * 138, 36, palette[(idx + 1) % palette.length], localT, (idx + 1) * 0.15, t);
+      });
+    }
+  }
+
+  const textStartY = validIcons.length > 0 ? 595 : 420;
+  drawKineticCaption(ctx, s.caption, p, easeOut, W, H, currentTheme, textStartY, validIcons.length === 0);
+
+  ctx.fillStyle = 'rgba(255,255,255,0.12)';
+  roundRect(ctx, 50, H - 50, W - 100, 5, 3);
+  ctx.fill();
+  ctx.fillStyle = currentTheme.c1;
+  roundRect(ctx, 50, H - 50, (W - 100) * (t / total), 5, 3);
+  ctx.fill();
+}
+
+function drawKineticCaption(ctx, text, progress, easeOut, W, H, th, baseY, isHeroText = false) {
+  const words = text.split(/\s+/).filter(Boolean);
+  if (!words.length) return;
+
+  ctx.save();
+  const fontSize = isHeroText ? 42 : (words.length > 10 ? 29 : 35);
+  ctx.font = `900 ${fontSize}px Inter, system-ui, sans-serif`;
+  ctx.textBaseline = 'middle';
+
+  const lines = [];
+  let curr = [];
+  words.forEach((w, idx) => {
+    const test = [...curr, { w, idx }].map(o => o.w).join(' ');
+    if (ctx.measureText(test).width > 435 && curr.length) {
+      lines.push(curr);
+      curr = [{ w, idx }];
+    } else {
+      curr.push({ w, idx });
+    }
+  });
+  if (curr.length) lines.push(curr);
+
+  const activeWordIndex = Math.floor(progress * words.length);
+  const startY = baseY + (1 - easeOut) * 20;
+  ctx.globalAlpha = easeOut;
+
+  lines.forEach((lineWords, li) => {
+    const fullStr = lineWords.map(o => o.w).join(' ');
+    const totalW = ctx.measureText(fullStr).width;
+    let x = (W - totalW) / 2;
+    const y = startY + li * (fontSize + 14);
+
+    lineWords.forEach(item => {
+      const isSpoken = item.idx <= activeWordIndex;
+      const isCurrent = item.idx === activeWordIndex;
+      const wWidth = ctx.measureText(item.w + ' ').width;
+
+      if (isCurrent) {
+        ctx.fillStyle = th.c1 + '33';
+        roundRect(ctx, x - 6, y - fontSize * 0.58, ctx.measureText(item.w).width + 12, fontSize * 1.15, 10);
+        ctx.fill();
+      }
+
+      ctx.fillStyle = isCurrent ? th.c1 : isSpoken ? '#ffffff' : 'rgba(255,255,255,0.45)';
+      ctx.textAlign = 'left';
+      ctx.fillText(item.w, x, y);
+      x += wWidth;
+    });
+  });
+  ctx.restore();
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function escapeHtml(s) {
+  return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+$('buildBtn').onclick = buildScenes;
+$('playBtn').onclick = () => isPlaying ? stopPlayback() : startPlayback();
+$('prevBtn').onclick = () => { stopPlayback(); currentIdx = Math.max(0, currentIdx - 1); pauseOffset = scenes[currentIdx].start; updateInspector(); drawFrame(pauseOffset); };
+$('nextBtn').onclick = () => { stopPlayback(); currentIdx = Math.min(scenes.length - 1, currentIdx + 1); pauseOffset = scenes[currentIdx].start; updateInspector(); drawFrame(pauseOffset); };
+$('progressWrap').onclick = (e) => {
+  const rect = e.currentTarget.getBoundingClientRect();
+  const ratio = (e.clientX - rect.left) / rect.width;
+  stopPlayback();
+  pauseOffset = ratio * getTotalDuration();
+  const found = scenes.findIndex(s => pauseOffset >= s.start && pauseOffset <= s.end);
+  if (found !== -1) currentIdx = found;
+  updateInspector();
+  drawFrame(pauseOffset);
+};
+
+let mediaRecorder = null;
+let recordedChunks = [];
+
+$('exportBtn').onclick = async () => {
+  if (isRecording) return;
+  if (!scenes.length) await buildScenes();
+  stopPlayback();
+
+  const canvas = $('reelCanvas');
+  const stream = canvas.captureStream(30);
+
+  const audioEl = $('audioPlayer');
+  if (audioDuration > 0 && audioEl.src) {
+    try {
+      const actx = new (window.AudioContext || window.webkitAudioContext)();
+      const src = actx.createMediaElementSource(audioEl);
+      const dest = actx.createMediaStreamDestination();
+      src.connect(dest);
+      src.connect(actx.destination);
+      dest.stream.getAudioTracks().forEach(track => stream.addTrack(track));
+    } catch (err) {
+      if (audioEl.captureStream) audioEl.captureStream().getAudioTracks().forEach(t => stream.addTrack(t));
+    }
+  }
+
+  recordedChunks = [];
+  const mime = MediaRecorder.isTypeSupported('video/mp4') ? 'video/mp4' : 'video/webm;codecs=vp9,opus';
+  mediaRecorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 5000000 });
+
+  mediaRecorder.ondataavailable = e => { if (e.data.size > 0) recordedChunks.push(e.data); };
+  mediaRecorder.onstop = () => {
+    const ext = mime.includes('mp4') ? 'mp4' : 'webm';
+    const blob = new Blob(recordedChunks, { type: mime });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `Smooth_Reel_${Date.now()}.${ext}`;
+    a.click();
+    $('recStatus').textContent = `✅ Video downloaded! Ready for Instagram.`;
+    $('exportBtn').disabled = false;
+  };
+
+  isRecording = true;
+  $('exportBtn').disabled = true;
+  $('recStatus').textContent = '🔴 Recording Smooth 30FPS Reel...';
+  pauseOffset = 0;
+  currentIdx = 0;
+  mediaRecorder.start();
+  startPlayback();
+};
+
+function finishRecording() {
+  isRecording = false;
+  if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop();
+}
+
+initLocalIcons();
+initThemes();
+buildScenes();
+</script>
+</body>
+</html>
