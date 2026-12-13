@@ -1,4 +1,0 @@
-Sitemap: https://healthicons.org/sitemap.xml
-
-User-agent: *
-Allow: /*
