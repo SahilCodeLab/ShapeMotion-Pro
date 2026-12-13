@@ -1,0 +1,67 @@
+/* mobile: hidden, as the About pages are in the top bar's More menu (see
+   TopBar.tsx) */
+.nav {
+  display: none;
+}
+
+/* styled like the icons page's sidebar headings (e.g. Categories) */
+.heading {
+  margin: 0 0 0.5rem;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted-text-color);
+}
+
+.links {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* spaced like the icons page's sidebar sections */
+.section + .section {
+  margin-top: 1.75rem;
+}
+
+/* like the icons page's categories: a soft purple highlight on the current
+   page, a grey one on hover. The doubled class beats the global a:link
+   colors */
+.link.link {
+  display: flex;
+  align-items: center;
+  min-height: 28px;
+  padding: calc(0.15rem - 1px) 0.75rem;
+  font-size: 0.825rem;
+  color: var(--secondary-text-color);
+  border-radius: 7px;
+
+  &:hover:not(.active) {
+    color: var(--text-color);
+    background: var(--hover-color);
+  }
+}
+
+.link.active {
+  font-weight: 600;
+  color: var(--link-color);
+  background: var(--selected-color);
+}
+
+/* desktop: a column on the left that stays in view while the page
+   scrolls, like Lucide's guide */
+@media (min-width: 60rem) {
+  .nav {
+    display: block;
+    position: sticky;
+    top: 2rem;
+
+    /* the same space from the divider line as the icons page's sidebar, and
+       starting at the same height as its filters */
+    padding: 0.5rem 2rem 0 0;
+  }
+}
