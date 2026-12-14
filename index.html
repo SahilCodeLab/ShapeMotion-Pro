@@ -237,9 +237,11 @@ const OUTRO_DURATION = 2.8;
 const OUTRO_STORAGE_KEY = 'sahilcodelab_outro_audio_v1';
 const OUTRO_META_KEY = 'sahilcodelab_outro_meta_v1';
 const BRAND_LOGO_KEY = 'sahilcodelab_brand_logo_v1';
-const SIMPLE_ICONS_CACHE_KEY = 'sahilcodelab_simpleicons_v2';
-const SIMPLE_ICONS_CDN = 'https://cdn.simpleicons.org';
-const SIMPLE_ICONS_API = 'https://api.simpleicons.org';
+
+// Runtime Original Brand Color Engine constants
+const RUNTIME_BRAND_CACHE_KEY = 'sahilcodelab_runtime_brand_colors_v1';
+const SIMPLE_ICONS_CDN_BASE = 'https://cdn.simpleicons.org';
+const SIMPLE_ICONS_NPM_BASE = 'https://cdn.jsdelivr.net/npm/simple-icons@latest/icons';
 
 const CLEAN_EFFECTS = [
   'orbit', 'network', 'cards', 'pipeline', 'bento', 'split',
@@ -276,30 +278,21 @@ const SYNONYMS = {
   morning: 'sun', subah: 'sun', water: 'droplet', paani: 'droplet', workout: 'barbell', walk: 'walk'
 };
 
-// Official fallback hexes used only if web metadata lookup times out/fails
-const FALLBACK_BRAND_HEX = {
+// Verified official brand guidelines / media hexes (used only if Simple Icons CDN does not provide a color)
+const OFFICIAL_GUIDELINE_HEX = {
   whatsapp: '#25d366',
   instagram: '#e1306c',
   youtube: '#ff0033',
   google: '#4285f4',
-  apple: '#e2e8f0',
-  nike: '#f8fafc',
-  adidas: '#e2e8f0',
-  puma: '#e2e8f0',
-  gucci: '#c9a227',
   facebook: '#1877f2',
-  samsung: '#1428a0',
-  microsoft: '#00a4ef',
   spotify: '#1db954',
   netflix: '#e50914',
   amazon: '#ff9900',
-  github: '#c084fc',
   linkedin: '#0a66c2',
   telegram: '#26a5e4',
   discord: '#5865f2',
   tiktok: '#fe2c55',
-  figma: '#f24e1e',
-  x: '#f8fafc'
+  figma: '#f24e1e'
 };
 
 const BRAND_ALIAS_TO_SLUG = {
@@ -415,52 +408,79 @@ let sharedAudioDest = null;
 let mainSourceBound = false;
 let outroSourceBound = false;
 
+// Existing 29K local icon library (untouched)
 let folderIcons = [];
 let iconMap = new Map();
 let prefixMap = new Map();
-const bakedIconCache = new Map();
-const simpleIconMemoryCache = new Map();
-const simpleIconFailedSlugs = new Set();
 
-function loadPersistedSimpleIconCache() {
+// Runtime caches for selected icons only
+const bakedIconCache = new Map();
+const localSvgSourceCache = new Map();
+const runtimeBrandCache = new Map();
+const runtimeBrandFailed = new Set();
+
+function loadRuntimeBrandCache() {
   try {
-    const raw = localStorage.getItem(SIMPLE_ICONS_CACHE_KEY);
+    const raw = localStorage.getItem(RUNTIME_BRAND_CACHE_KEY);
     if (!raw) return;
     const parsed = JSON.parse(raw);
     if (parsed && typeof parsed === 'object') {
-      Object.entries(parsed).forEach(([slug, entry]) => {
-        if (entry && entry.svg) {
-          simpleIconMemoryCache.set(slug, entry);
+      Object.entries(parsed).forEach(([slug, meta]) => {
+        if (meta && typeof meta === 'object') {
+          runtimeBrandCache.set(slug, meta);
         }
       });
     }
-  } catch (e) {}
+  } catch (_) {}
 }
 
-function persistSimpleIconCache() {
+function persistRuntimeBrandCache() {
   try {
     const obj = {};
     let count = 0;
-    for (const [slug, val] of simpleIconMemoryCache.entries()) {
-      if (count >= 120) break;
-      if (val && val.svg && val.svg.length < 25000) {
-        obj[slug] = val;
-        count++;
-      }
+    for (const [slug, meta] of runtimeBrandCache.entries()) {
+      if (count >= 150) break;
+      const safeMeta = {
+        slug: meta.slug,
+        color: meta.color || null,
+        isMulticolor: Boolean(meta.isMulticolor),
+        hasGradient: Boolean(meta.hasGradient),
+        sourceUrl: meta.sourceUrl || null,
+        svg: (meta.svg && meta.svg.length < 20000) ? meta.svg : null
+      };
+      obj[slug] = safeMeta;
+      count++;
     }
-    localStorage.setItem(SIMPLE_ICONS_CACHE_KEY, JSON.stringify(obj));
-  } catch (e) {}
+    localStorage.setItem(RUNTIME_BRAND_CACHE_KEY, JSON.stringify(obj));
+  } catch (_) {}
 }
 
 function normalizeHex(raw) {
   if (!raw || typeof raw !== 'string') return null;
-  const cleaned = raw.trim().replace(/^#/, '');
-  const hexMatch = cleaned.match(/^([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/);
+  const trimmed = raw.trim();
+  const hexMatch = trimmed.match(/^#?([0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/);
   if (!hexMatch) return null;
   let h = hexMatch[1];
-  if (h.length === 3) h = h.split('').map(ch => ch + ch).join('');
-  if (h.length === 8) h = h.slice(0, 6);
+  if (h.length === 3 || h.length === 4) {
+    h = h.slice(0, 3).split('').map(ch => ch + ch).join('');
+  } else if (h.length === 8) {
+    h = h.slice(0, 6);
+  }
   return '#' + h.toLowerCase();
+}
+
+function parseRgbOrHexToHex(colorStr) {
+  if (!colorStr || typeof colorStr !== 'string') return null;
+  const s = colorStr.trim();
+  if (s.startsWith('#')) return normalizeHex(s);
+  const rgbMatch = s.match(/^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})/i);
+  if (rgbMatch) {
+    const r = Math.min(255, Math.max(0, parseInt(rgbMatch[1], 10)));
+    const g = Math.min(255, Math.max(0, parseInt(rgbMatch[2], 10)));
+    const b = Math.min(255, Math.max(0, parseInt(rgbMatch[3], 10)));
+    return '#' + [r, g, b].map(n => n.toString(16).padStart(2, '0')).join('');
+  }
+  return null;
 }
 
 function ensureDarkCanvasContrast(hex) {
@@ -474,103 +494,176 @@ function ensureDarkCanvasContrast(hex) {
   return norm;
 }
 
-function inspectSvgPalette(svgText) {
-  const colorMatches = svgText.match(/(?:fill|stroke|stop-color)\s*[:=]\s*["']?\s*(#[0-9a-fA-F]{3,8}|rgb\([^)]+\)|hsl\([^)]+\))/gi) || [];
-  const extractedHexes = [];
-  for (const m of colorMatches) {
-    const valMatch = m.match(/(#[0-9a-fA-F]{3,8})/i);
-    if (valMatch) {
-      const n = normalizeHex(valMatch[1]);
-      if (n && !extractedHexes.includes(n)) extractedHexes.push(n);
-    }
+function analyzeSvgColors(svgText) {
+  if (!svgText || typeof svgText !== 'string') {
+    return { isMulticolor: false, hasGradient: false, primaryColor: null, colors: [] };
   }
   const hasGradient = /<(?:linearGradient|radialGradient)/i.test(svgText);
-  const isMulticolor = hasGradient || extractedHexes.length >= 2;
-  const primaryColor = extractedHexes.find(c => c !== '#000000' && c !== '#ffffff') || extractedHexes[0] || null;
-  return { isMulticolor, hasGradient, colors: extractedHexes, primaryColor };
+  const matches = svgText.match(/(?:fill|stroke|stop-color)\s*[:=]\s*["']?\s*(#[0-9a-fA-F]{3,8}|rgba?\([^)]+\))/gi) || [];
+  const colors = [];
+  for (const m of matches) {
+    const valMatch = m.match(/(#[0-9a-fA-F]{3,8}|rgba?\([^)]+\))/i);
+    if (!valMatch) continue;
+    const low = valMatch[1].toLowerCase();
+    if (low === 'none' || low === 'transparent' || low === 'currentcolor') continue;
+    const hex = parseRgbOrHexToHex(valMatch[1]);
+    if (hex && !colors.includes(hex)) colors.push(hex);
+  }
+  const nonNeutral = colors.filter(c => c !== '#000000' && c !== '#ffffff' && c !== '#0f172a' && c !== '#1e293b');
+  const isMulticolor = hasGradient || nonNeutral.length >= 2 || colors.length >= 2;
+  const primaryColor = nonNeutral[0] || colors[0] || null;
+  return { isMulticolor, hasGradient, primaryColor, colors };
 }
 
-async function fetchOfficialHexFromWeb(slug) {
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 3000);
-    const res = await fetch(`${SIMPLE_ICONS_API}/${encodeURIComponent(slug)}`, {
-      signal: controller.signal
-    });
-    clearTimeout(timer);
-    if (res.ok) {
-      const data = await res.json();
-      if (data && data.hex) {
-        return normalizeHex(data.hex);
-      }
+function extractColorFromSvgElement(svgEl) {
+  if (!svgEl) return null;
+  const attrs = ['fill', 'stop-color', 'stroke'];
+  for (const attr of attrs) {
+    const rootVal = svgEl.getAttribute(attr);
+    if (rootVal && !/^(none|transparent|currentcolor|url\()/i.test(rootVal.trim())) {
+      const hex = parseRgbOrHexToHex(rootVal);
+      if (hex) return hex;
     }
-  } catch (_) {}
-  return normalizeHex(FALLBACK_BRAND_HEX[slug]) || null;
-}
-
-async function fetchSimpleIconData(slug) {
-  const cleanSlug = String(slug || '').toLowerCase().replace(/[^a-z0-9-]/g, '');
-  if (!cleanSlug || cleanSlug.length < 1 || ORDINARY_WORD_BLOCKLIST.has(cleanSlug)) return null;
-
-  if (simpleIconMemoryCache.has(cleanSlug)) {
-    return simpleIconMemoryCache.get(cleanSlug);
-  }
-  if (simpleIconFailedSlugs.has(cleanSlug)) {
-    return null;
-  }
-
-  try {
-    const officialHex = await fetchOfficialHexFromWeb(cleanSlug);
-    const hexPathPart = officialHex ? `/${officialHex.replace(/^#/, '')}` : '';
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 3500);
-    const res = await fetch(`${SIMPLE_ICONS_CDN}/${encodeURIComponent(cleanSlug)}${hexPathPart}`, {
-      signal: controller.signal
-    });
-    clearTimeout(timer);
-
-    if (!res.ok) {
-      simpleIconFailedSlugs.add(cleanSlug);
-      return null;
+    const nodes = svgEl.querySelectorAll(`[${attr}]`);
+    for (const node of nodes) {
+      const val = node.getAttribute(attr);
+      if (!val || /^(none|transparent|currentcolor|url\()/i.test(val.trim())) continue;
+      const hex = parseRgbOrHexToHex(val);
+      if (hex && hex !== '#000000') return hex;
     }
-
-    const svgText = await res.text();
-    if (!svgText || !svgText.includes('<svg')) {
-      simpleIconFailedSlugs.add(cleanSlug);
-      return null;
-    }
-
-    const palette = inspectSvgPalette(svgText);
-    const resolvedHex = officialHex || palette.primaryColor;
-    const entry = {
-      slug: cleanSlug,
-      svg: svgText,
-      color: ensureDarkCanvasContrast(resolvedHex),
-      rawColor: resolvedHex,
-      isMulticolor: palette.isMulticolor,
-      hasGradient: palette.hasGradient,
-      fetchedAt: Date.now()
-    };
-
-    simpleIconMemoryCache.set(cleanSlug, entry);
-    persistSimpleIconCache();
-    return entry;
-  } catch (_) {
-    simpleIconFailedSlugs.add(cleanSlug);
-    return null;
-  }
-}
-
-function resolveBrandSlugFromToken(token) {
-  if (!token || token.length < 1 || ORDINARY_WORD_BLOCKLIST.has(token)) return null;
-  if (BRAND_ALIAS_TO_SLUG[token]) return BRAND_ALIAS_TO_SLUG[token];
-  if (token.length >= 3) {
-    const singular = token.endsWith('s') && token.length > 3 ? token.slice(0, -1) : token;
-    if (BRAND_ALIAS_TO_SLUG[singular]) return BRAND_ALIAS_TO_SLUG[singular];
-    if (iconMap.has('brand-' + token)) return token;
-    if (iconMap.has('brand-' + singular)) return singular;
   }
   return null;
+}
+
+function fetchWithTimeout(url, timeoutMs = 3500) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  return fetch(url, { signal: controller.signal })
+    .finally(() => clearTimeout(timer));
+}
+
+// Fetches default HEX-colored SVG from Simple Icons CDN (https://cdn.simpleicons.org/{brand-slug})
+async function fetchSimpleIconsDefaultSvg(slug) {
+  const cleanSlug = String(slug || '').toLowerCase().replace(/[^a-z0-9-]/g, '');
+  if (!cleanSlug) return null;
+
+  if (runtimeBrandCache.has(cleanSlug)) {
+    return runtimeBrandCache.get(cleanSlug);
+  }
+  if (runtimeBrandFailed.has(cleanSlug)) {
+    return null;
+  }
+
+  const cdnUrl = `${SIMPLE_ICONS_CDN_BASE}/${encodeURIComponent(cleanSlug)}`;
+  try {
+    const res = await fetchWithTimeout(cdnUrl, 3500);
+    if (!res.ok) throw new Error(`CDN ${res.status}`);
+    const svgText = await res.text();
+    if (!svgText || !svgText.includes('<svg')) throw new Error('Invalid SVG');
+
+    let extractedHex = null;
+    try {
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(svgText, 'image/svg+xml');
+      extractedHex = extractColorFromSvgElement(doc.documentElement);
+    } catch (_) {}
+
+    const analysis = analyzeSvgColors(svgText);
+    const rawHex = extractedHex || analysis.primaryColor || normalizeHex(OFFICIAL_GUIDELINE_HEX[cleanSlug]) || null;
+    const safeColor = rawHex ? ensureDarkCanvasContrast(rawHex) : null;
+
+    const record = {
+      slug: cleanSlug,
+      color: safeColor,
+      rawColor: rawHex,
+      isMulticolor: analysis.isMulticolor,
+      hasGradient: analysis.hasGradient,
+      svg: svgText,
+      sourceUrl: cdnUrl
+    };
+
+    runtimeBrandCache.set(cleanSlug, record);
+    persistRuntimeBrandCache();
+    return record;
+  } catch (_) {
+    // Fallback check against official guideline / media hex table if available (never invented)
+    const fallbackHex = normalizeHex(OFFICIAL_GUIDELINE_HEX[cleanSlug]);
+    if (fallbackHex) {
+      const record = {
+        slug: cleanSlug,
+        color: ensureDarkCanvasContrast(fallbackHex),
+        rawColor: fallbackHex,
+        isMulticolor: false,
+        hasGradient: false,
+        svg: null,
+        sourceUrl: 'official-guideline'
+      };
+      runtimeBrandCache.set(cleanSlug, record);
+      persistRuntimeBrandCache();
+      return record;
+    }
+    runtimeBrandFailed.add(cleanSlug);
+    return null;
+  }
+}
+
+function identifyBrandSlugFromIcon(ic) {
+  if (!ic) return null;
+  const fromMeta = ic.brandSlug || ic.brand || null;
+  const rawName = String(ic.name || '').toLowerCase();
+  const rawFile = String(ic.fileName || '').toLowerCase().replace(/\.(svg|png|webp)$/i, '');
+  const candidates = [
+    fromMeta,
+    rawName.startsWith('brand-') ? rawName.replace(/^brand-/, '') : null,
+    rawName,
+    rawFile.startsWith('brand-') ? rawFile.replace(/^brand-/, '') : null,
+    rawFile
+  ].filter(Boolean);
+
+  for (const cand of candidates) {
+    const clean = cand.replace(/[^a-z0-9-]/g, '');
+    if (BRAND_ALIAS_TO_SLUG[clean]) return BRAND_ALIAS_TO_SLUG[clean];
+    const singular = clean.endsWith('s') && clean.length > 3 ? clean.slice(0, -1) : clean;
+    if (BRAND_ALIAS_TO_SLUG[singular]) return BRAND_ALIAS_TO_SLUG[singular];
+  }
+
+  // Only treat brand-* prefixed icons or known brand aliases as brands
+  if (rawName.startsWith('brand-')) {
+    return rawName.replace(/^brand-/, '').replace(/[^a-z0-9-]/g, '') || null;
+  }
+  return null;
+}
+
+function applyBrandColorToExistingSvg(svgText, brandColor, preserveMulticolor = true) {
+  if (!svgText || !svgText.includes('<svg')) return svgText;
+  const info = analyzeSvgColors(svgText);
+  if (preserveMulticolor && info.isMulticolor) {
+    return svgText;
+  }
+  if (!brandColor) return svgText;
+
+  let updated = svgText
+    .replace(/fill\s*=\s*["'](?:currentColor|#000000|#000|#111|#18181b|#09090b|black)["']/gi, `fill="${brandColor}"`)
+    .replace(/stroke\s*=\s*["'](?:currentColor|#000000|#000|#111|#18181b|#09090b|black)["']/gi, `stroke="${brandColor}"`);
+
+  // Also replace inline style fill/stroke if present
+  updated = updated.replace(/(style\s*=\s*["'][^"']*?\bfill\s*:\s*)(?:currentColor|#000000|#000|black)([^"']*["'])/gi, `$1${brandColor}$2`);
+
+  // If no explicit fill/stroke exists on shapes, apply on <svg> root while preserving viewBox/width/height/paths
+  if (!/\bfill\s*=|\bstroke\s*=/i.test(updated.replace(/fill\s*=\s*["']none["']/gi, ''))) {
+    updated = updated.replace(/<svg\b([^>]*)>/i, `<svg$1 fill="${brandColor}">`);
+  }
+
+  return updated;
+}
+
+function applyBrandColorToImgElement(imgEl, brandColor, isMulticolor) {
+  if (!imgEl || !brandColor || isMulticolor) {
+    if (imgEl) imgEl.style.filter = '';
+    return;
+  }
+  // Subtle tinting on UI preview images while keeping original SVG/canvas exact
+  imgEl.style.filter = `drop-shadow(0 0 1px ${brandColor})`;
 }
 
 function applyBrandLogoDataUrl(dataUrl) {
@@ -703,6 +796,7 @@ function pathColorScore(p) {
   return 2;
 }
 
+// Preserves existing 29K icon library (window.LOCAL_ICONS) completely unchanged
 function initLocalIcons() {
   const paths = Array.isArray(window.LOCAL_ICONS) ? window.LOCAL_ICONS : [];
   if (!paths.length) {
@@ -727,7 +821,7 @@ function initLocalIcons() {
       }
     }
   });
-  $('topIconBadge').textContent = `✅ ${folderIcons.length} ICONS · BRAND AI`;
+  $('topIconBadge').textContent = `✅ ${folderIcons.length} ICONS · RUNTIME BRAND COLOR`;
 }
 
 function drawImageToOffscreen(imgEl, key) {
@@ -761,59 +855,43 @@ function renderSvgTextToBitmap(svgText, key) {
   });
 }
 
-function applySingleColorToMonochromeSvg(svgText, color) {
-  let out = svgText
-    .replace(/stroke="currentColor"/gi, `stroke="${color}"`)
-    .replace(/fill="currentColor"/gi, `fill="${color}"`)
-    .replace(/fill="#000000"/gi, `fill="${color}"`)
-    .replace(/fill="#000"/gi, `fill="${color}"`)
-    .replace(/stroke="#000000"/gi, `stroke="${color}"`)
-    .replace(/stroke="#000"/gi, `stroke="${color}"`);
-
-  if (!/fill=|stroke=/i.test(out.replace(/fill="none"/gi, ''))) {
-    out = out.replace(/<svg\b/i, `<svg fill="${color}" stroke="${color}"`);
+async function fetchLocalSvgSource(url) {
+  if (!url || !/\.svg(\?|$)/i.test(url)) return null;
+  if (localSvgSourceCache.has(url)) return localSvgSourceCache.get(url);
+  try {
+    const r = await fetchWithTimeout(url, 3000);
+    if (!r.ok) return null;
+    const text = await r.text();
+    if (!text || !text.includes('<svg')) return null;
+    localSvgSourceCache.set(url, text);
+    return text;
+  } catch (_) {
+    return null;
   }
-  return out;
 }
 
-function bakeIconBitmap(url, fallbackColor = '#ffffff', opts = {}) {
-  if (!url) return Promise.resolve(null);
-  const { preserveOriginalPalette = false, forceColor = null, rawSvgOverride = null } = opts;
-  const effectiveTint = forceColor || fallbackColor;
-  const cacheKey = `${url}::${preserveOriginalPalette ? 'ORIG' : effectiveTint}`;
-  if (bakedIconCache.has(cacheKey)) return Promise.resolve(bakedIconCache.get(cacheKey));
+// Bakes icon bitmap while preserving existing SVG paths/dimensions/proportions & multicolor artwork
+async function bakeIconBitmap(url, fallbackColor = '#ffffff', opts = {}) {
+  if (!url) return null;
+  const { preserveMulticolor = true, forceBrandColor = null, rawSvgOverride = null } = opts;
+  const effectiveColor = forceBrandColor || fallbackColor;
+  const cacheKey = `${url}::${preserveMulticolor ? 'MC' : 'MONO'}::${effectiveColor}`;
+  if (bakedIconCache.has(cacheKey)) return bakedIconCache.get(cacheKey);
 
-  if (rawSvgOverride) {
-    const pal = inspectSvgPalette(rawSvgOverride);
-    const finalSvg = (preserveOriginalPalette || pal.isMulticolor)
-      ? rawSvgOverride
-      : applySingleColorToMonochromeSvg(rawSvgOverride, effectiveTint);
+  const svgSource = rawSvgOverride || (/\.svg(\?|$)/i.test(url) ? await fetchLocalSvgSource(url) : null);
+  if (svgSource) {
+    const finalSvg = forceBrandColor
+      ? applyBrandColorToExistingSvg(svgSource, forceBrandColor, preserveMulticolor)
+      : svgSource;
     return renderSvgTextToBitmap(finalSvg, cacheKey);
   }
 
-  if (!/\.svg(\?|$)/i.test(url)) {
-    return new Promise((resolve) => {
-      const im = new Image();
-      im.onload = () => resolve(drawImageToOffscreen(im, cacheKey));
-      im.onerror = () => resolve(null);
-      im.src = url;
-    });
-  }
-
-  return fetch(url)
-    .then(r => {
-      if (!r.ok) throw new Error('Not found');
-      return r.text();
-    })
-    .then(svgText => {
-      if (!svgText.includes('<svg')) return null;
-      const pal = inspectSvgPalette(svgText);
-      const finalSvg = (preserveOriginalPalette || pal.isMulticolor || (!forceColor && pal.hasOriginalColor))
-        ? svgText
-        : applySingleColorToMonochromeSvg(svgText, effectiveTint);
-      return renderSvgTextToBitmap(finalSvg, cacheKey);
-    })
-    .catch(() => null);
+  return new Promise((resolve) => {
+    const im = new Image();
+    im.onload = () => resolve(drawImageToOffscreen(im, cacheKey));
+    im.onerror = () => resolve(null);
+    im.src = url;
+  });
 }
 
 function initThemes() {
@@ -848,7 +926,7 @@ function findLocalBrandIcon(slug) {
 }
 
 function matchAllIconsForLine(line) {
-  if (!folderIcons.length && !SIMPLE_ICONS_CDN) return [];
+  if (!folderIcons.length) return [];
 
   const lowerLine = line.toLowerCase();
   const rawWords = lowerLine.replace(/[^a-z0-9\s-]/g, ' ').split(/\s+/).filter(Boolean);
@@ -875,14 +953,15 @@ function matchAllIconsForLine(line) {
 
     if (localMatch || brandMeta) {
       usedNames.add(itemId);
+      const resolvedSlug = brandMeta ? brandMeta.brandSlug : identifyBrandSlugFromIcon(localMatch);
       foundIcons.push({
-        name: brandMeta ? brandMeta.brandSlug : localMatch.name,
-        fileName: localMatch ? localMatch.fileName : `${brandMeta.brandSlug}.svg`,
-        url: localMatch ? localMatch.url : `${SIMPLE_ICONS_CDN}/${brandMeta.brandSlug}`,
+        name: localMatch ? localMatch.name : resolvedSlug,
+        fileName: localMatch ? localMatch.fileName : `${resolvedSlug}.svg`,
+        url: localMatch ? localMatch.url : `${SIMPLE_ICONS_CDN_BASE}/${resolvedSlug}`,
         localUrl: localMatch ? localMatch.url : null,
         word: sourceWord,
-        isBrand: Boolean(brandMeta),
-        brandSlug: brandMeta ? brandMeta.brandSlug : null
+        isBrand: Boolean(resolvedSlug),
+        brandSlug: resolvedSlug || null
       });
       return true;
     }
@@ -901,7 +980,9 @@ function matchAllIconsForLine(line) {
     const cleanW = w.replace(/[^a-z0-9]/g, '');
     if (!cleanW) continue;
 
-    const brandSlug = resolveBrandSlugFromToken(cleanW);
+    const brandSlug = BRAND_ALIAS_TO_SLUG[cleanW]
+      || (cleanW.length >= 3 && cleanW.endsWith('s') ? BRAND_ALIAS_TO_SLUG[cleanW.slice(0, -1)] : null);
+
     if (brandSlug) {
       tryAdd(brandSlug, cleanW, { brandSlug });
       continue;
@@ -920,38 +1001,72 @@ function chooseBestLayout(iconCount, idx) {
   return CLEAN_EFFECTS[idx % CLEAN_EFFECTS.length];
 }
 
-async function resolveBrandAsset(ic, fallbackColor) {
-  const slug = ic.brandSlug || ic.name.replace(/^brand-/, '');
-  const cdnData = await fetchSimpleIconData(slug);
-  const officialBrandHex = (cdnData && cdnData.color) || ensureDarkCanvasContrast(FALLBACK_BRAND_HEX[slug]) || fallbackColor;
+// Applies runtime brand color from Simple Icons CDN to selected icon while preserving existing SVG/icon
+async function applyRuntimeBrandColorToSelectedIcon(ic, fallbackColor) {
+  const slug = identifyBrandSlugFromIcon(ic);
+  const localUrl = ic.localUrl || (slug && findLocalBrandIcon(slug)?.url) || (iconMap.get(ic.name)?.url) || ic.url;
 
-  if (cdnData && cdnData.svg) {
-    const useOriginalPalette = Boolean(cdnData.isMulticolor);
-    const assetKey = `simpleicon:${slug}`;
-    const bitmap = await bakeIconBitmap(assetKey, officialBrandHex, {
-      preserveOriginalPalette: useOriginalPalette,
-      forceColor: useOriginalPalette ? null : officialBrandHex,
-      rawSvgOverride: cdnData.svg
+  if (!slug) {
+    const bitmap = await bakeIconBitmap(localUrl, fallbackColor, { preserveMulticolor: true });
+    if (bitmap) {
+      ic.cacheKey = `${localUrl}::MC::${fallbackColor}`;
+      return true;
+    }
+    return false;
+  }
+
+  ic.isBrand = true;
+  ic.brandSlug = slug;
+
+  const brandData = await fetchSimpleIconsDefaultSvg(slug);
+  const verifiedBrandHex = brandData && brandData.color ? brandData.color : null;
+  const isMulticolor = Boolean(brandData && brandData.isMulticolor);
+
+  // Check if existing local SVG is available
+  const existingLocalSvg = localUrl ? await fetchLocalSvgSource(localUrl) : null;
+
+  if (existingLocalSvg) {
+    const localInfo = analyzeSvgColors(existingLocalSvg);
+    const keepOriginalMulticolor = localInfo.isMulticolor || isMulticolor;
+    const targetColor = verifiedBrandHex || fallbackColor;
+    const bitmap = await bakeIconBitmap(localUrl, fallbackColor, {
+      preserveMulticolor: keepOriginalMulticolor,
+      forceBrandColor: verifiedBrandHex || null,
+      rawSvgOverride: existingLocalSvg
     });
     if (bitmap) {
-      ic.url = assetKey;
-      ic.brandColor = officialBrandHex;
-      ic.isMulticolor = useOriginalPalette;
-      ic.cacheKey = `${assetKey}::${useOriginalPalette ? 'ORIG' : officialBrandHex}`;
+      ic.brandColor = verifiedBrandHex || null;
+      ic.isMulticolor = keepOriginalMulticolor;
+      ic.cacheKey = `${localUrl}::${keepOriginalMulticolor ? 'MC' : 'MONO'}::${targetColor}`;
       return true;
     }
   }
 
-  const localUrl = ic.localUrl || (findLocalBrandIcon(slug)?.url) || (iconMap.get(ic.name)?.url) || null;
-  if (localUrl) {
-    const bitmap = await bakeIconBitmap(localUrl, officialBrandHex, {
-      preserveOriginalPalette: Boolean(cdnData && cdnData.isMulticolor),
-      forceColor: (cdnData && cdnData.isMulticolor) ? null : officialBrandHex
+  // If no local SVG exists, use the CDN default-colored SVG or local image fallback
+  if (brandData && brandData.svg) {
+    const bitmap = await bakeIconBitmap(`simpleicons:${slug}`, verifiedBrandHex || fallbackColor, {
+      preserveMulticolor: isMulticolor,
+      forceBrandColor: isMulticolor ? null : verifiedBrandHex,
+      rawSvgOverride: brandData.svg
     });
     if (bitmap) {
-      ic.url = localUrl;
-      ic.brandColor = officialBrandHex;
-      ic.cacheKey = `${localUrl}::${(cdnData && cdnData.isMulticolor) ? 'ORIG' : officialBrandHex}`;
+      ic.url = `simpleicons:${slug}`;
+      ic.brandColor = verifiedBrandHex || null;
+      ic.isMulticolor = isMulticolor;
+      ic.cacheKey = `simpleicons:${slug}::${isMulticolor ? 'MC' : 'MONO'}::${verifiedBrandHex || fallbackColor}`;
+      return true;
+    }
+  }
+
+  if (localUrl) {
+    const bitmap = await bakeIconBitmap(localUrl, verifiedBrandHex || fallbackColor, {
+      preserveMulticolor: true,
+      forceBrandColor: verifiedBrandHex || null
+    });
+    if (bitmap) {
+      ic.brandColor = verifiedBrandHex || null;
+      ic.isMulticolor = isMulticolor;
+      ic.cacheKey = `${localUrl}::MC::${verifiedBrandHex || fallbackColor}`;
       return true;
     }
   }
@@ -969,8 +1084,8 @@ async function buildScenes() {
   $('exportBtn').disabled = true;
   $('stageLoader').classList.add('show');
   $('buildStatus').classList.add('show');
-  $('buildStatus').textContent = '⏳ Detecting brands, querying Simple Icons & pre-baking bitmaps...';
-  $('loaderText').textContent = 'Resolving Brands & Pre-Baking Icons...';
+  $('buildStatus').textContent = '⏳ Matching selected icons & fetching Simple Icons brand colors...';
+  $('loaderText').textContent = 'Fetching Brand Colors for Selected Icons...';
 
   await new Promise(r => setTimeout(r, 40));
 
@@ -1000,24 +1115,20 @@ async function buildScenes() {
 
   if (audioDuration > 0 && rawScenes.length) rawScenes[rawScenes.length - 1].end = +audioDuration.toFixed(2);
 
+  // Process ONLY icons actually selected in rawScenes
   const themeCycle = [currentTheme.c1, currentTheme.c2, currentTheme.c3];
-  const allIconRefs = rawScenes.flatMap(s => s.icons.map((ic, i) => ({
+  const selectedIconRefs = rawScenes.flatMap(s => s.icons.map((ic, i) => ({
     ic,
     fallbackCol: themeCycle[i % 3]
   })));
 
   let doneCount = 0;
-  const totalRefs = Math.max(1, allIconRefs.length);
+  const totalRefs = Math.max(1, selectedIconRefs.length);
 
-  await Promise.all(allIconRefs.map(async ({ ic, fallbackCol }) => {
-    if (ic.isBrand) {
-      await resolveBrandAsset(ic, fallbackCol);
-    } else {
-      await bakeIconBitmap(ic.url, fallbackCol);
-      ic.cacheKey = `${ic.url}::${fallbackCol}`;
-    }
+  await Promise.all(selectedIconRefs.map(async ({ ic, fallbackCol }) => {
+    await applyRuntimeBrandColorToSelectedIcon(ic, fallbackCol);
     doneCount++;
-    $('loaderText').textContent = `Pre-Baking Icons (${doneCount}/${totalRefs})...`;
+    $('loaderText').textContent = `Baking Selected Icons (${doneCount}/${totalRefs})...`;
   }));
 
   rawScenes.forEach(s => {
@@ -1033,7 +1144,7 @@ async function buildScenes() {
   $('buildBtn').disabled = false;
   $('playBtn').disabled = false;
   $('exportBtn').disabled = false;
-  $('buildStatus').textContent = `✅ Ready! ${bakedIconCache.size} assets cached · Total ${getTotalDuration().toFixed(1)}s (incl. Outro).`;
+  $('buildStatus').textContent = `✅ Ready! ${bakedIconCache.size} baked assets · Total ${getTotalDuration().toFixed(1)}s (incl. Outro).`;
 
   renderSceneList();
   renderIconGrid($('iconSearch').value);
@@ -1178,12 +1289,12 @@ function renderSceneList() {
 }
 
 function getPreviewImgSrc(ic) {
-  if (ic.isBrand && ic.brandSlug && simpleIconMemoryCache.has(ic.brandSlug)) {
-    const entry = simpleIconMemoryCache.get(ic.brandSlug);
-    const tintedSvg = entry.isMulticolor
-      ? entry.svg
-      : applySingleColorToMonochromeSvg(entry.svg, ic.brandColor || entry.color || '#25d366');
-    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(tintedSvg);
+  if (ic.brandSlug && runtimeBrandCache.has(ic.brandSlug)) {
+    const meta = runtimeBrandCache.get(ic.brandSlug);
+    if (meta && meta.svg) {
+      const tinted = applyBrandColorToExistingSvg(meta.svg, meta.color || ic.brandColor || null, meta.isMulticolor);
+      return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(tinted);
+    }
   }
   return ic.localUrl || ic.url;
 }
@@ -1200,10 +1311,12 @@ function renderSceneIconPills() {
   s.icons.forEach((ic, idx) => {
     const pill = document.createElement('div');
     pill.className = 'm-pill';
-    const dotHtml = ic.isBrand && ic.brandColor
+    const dotHtml = ic.brandColor
       ? `<span class="brand-dot" style="background:${escapeHtml(ic.brandColor)}"></span>`
       : '';
     pill.innerHTML = `${dotHtml}<img src="${getPreviewImgSrc(ic)}" alt=""><span>${escapeHtml(ic.name)}</span><button title="Remove">×</button>`;
+    const imgEl = pill.querySelector('img');
+    applyBrandColorToImgElement(imgEl, ic.brandColor, ic.isMulticolor);
     pill.querySelector('button').onclick = () => {
       s.icons.splice(idx, 1);
       s.tag = s.icons.length ? `${s.icons.length} ICONS · ${s.layout.toUpperCase()}` : `FX · ${s.layout.toUpperCase()}`;
@@ -1236,24 +1349,18 @@ function renderIconGrid(query = '') {
       const s = scenes[currentIdx];
       if (!s || s.icons.length >= 6) return;
       const col = [currentTheme.c1, currentTheme.c2, currentTheme.c3][s.icons.length % 3];
-      const cleanSlug = ic.name.replace(/^brand-/, '');
-      const isBrandIcon = ic.name.startsWith('brand-') || Boolean(BRAND_ALIAS_TO_SLUG[cleanSlug]);
+      const detectedSlug = identifyBrandSlugFromIcon(ic);
       const entry = {
         name: ic.name,
         fileName: ic.fileName,
         url: ic.url,
         localUrl: ic.url,
         word: ic.name,
-        isBrand: isBrandIcon,
-        brandSlug: isBrandIcon ? cleanSlug : null
+        isBrand: Boolean(detectedSlug),
+        brandSlug: detectedSlug || null
       };
-      if (isBrandIcon) {
-        await resolveBrandAsset(entry, col);
-      } else {
-        await bakeIconBitmap(ic.url, col);
-        entry.cacheKey = `${ic.url}::${col}`;
-      }
-      if (!entry.cacheKey || !bakedIconCache.has(entry.cacheKey)) return;
+      const ok = await applyRuntimeBrandColorToSelectedIcon(entry, col);
+      if (!ok || !entry.cacheKey || !bakedIconCache.has(entry.cacheKey)) return;
       s.icons.push(entry);
       s.tag = `${s.icons.length} ICONS · ${s.layout.toUpperCase()}`;
       renderSceneIconPills();
@@ -1398,7 +1505,6 @@ function getCachedIconBitmap(iconObj, color) {
     return bakedIconCache.get(iconObj.cacheKey);
   }
   const url = iconObj.url;
-  if (bakedIconCache.has(`${url}::${color}`)) return bakedIconCache.get(`${url}::${color}`);
   for (const [k, v] of bakedIconCache.entries()) {
     if (k.startsWith(url + '::')) return v;
   }
@@ -1406,7 +1512,7 @@ function getCachedIconBitmap(iconObj, color) {
 }
 
 function drawIconBadge(ctx, iconObj, x, y, radius, color, localT, delay, t, sc = 1, extraRot = 0, extraScale = 1) {
-  const activeColor = (iconObj.isBrand && iconObj.brandColor) ? iconObj.brandColor : color;
+  const activeColor = iconObj.brandColor || color;
   const bitmap = getCachedIconBitmap(iconObj, activeColor);
   if (!bitmap) return;
 
@@ -2039,7 +2145,7 @@ $('exportBtn').onclick = async () => {
   renderExactFrame();
 };
 
-loadPersistedSimpleIconCache();
+loadRuntimeBrandCache();
 initOutroPersistence();
 initLocalIcons();
 initThemes();
