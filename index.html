@@ -236,6 +236,7 @@ const OUTRO_DURATION = 2.8;
 const OUTRO_STORAGE_KEY = 'sahilcodelab_outro_audio_v1';
 const OUTRO_META_KEY = 'sahilcodelab_outro_meta_v1';
 const BRAND_LOGO_KEY = 'sahilcodelab_brand_logo_v1';
+const GOLDEN_ANGLE = 137.50776405003785;
 
 const CLEAN_EFFECTS = [
   'orbit', 'network', 'cards', 'pipeline', 'bento', 'split',
@@ -301,6 +302,27 @@ let folderIcons = [];
 let iconMap = new Map();
 let prefixMap = new Map();
 const bakedIconCache = new Map();
+
+function hashName(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function hslColor(h, s, l) {
+  h = ((h % 360) + 360) % 360;
+  return `hsl(${h.toFixed(1)}, ${s}%, ${l}%)`;
+}
+
+function getCircleColor(iconObj, fallbackColor, idx = 0) {
+  const key = (iconObj && iconObj.name) || '';
+  if (!key) return fallbackColor;
+  const hue = (hashName(key) % 360 + idx * GOLDEN_ANGLE) % 360;
+  return hslColor(hue, 84, 46);
+}
 
 function applyBrandLogoDataUrl(dataUrl) {
   if (!dataUrl) {
@@ -944,6 +966,7 @@ function loop() {
   animFrameId = requestAnimationFrame(loop);
 }
 
+// Colorizes only the circular icon background using golden-angle math while keeping the white SVG crisp inside
 function drawIconBadge(ctx, iconObj, x, y, radius, color, localT, delay, t, sc = 1, extraRot = 0, extraScale = 1) {
   const bitmap = bakedIconCache.get(iconObj.url);
   if (!bitmap) return;
@@ -951,6 +974,7 @@ function drawIconBadge(ctx, iconObj, x, y, radius, color, localT, delay, t, sc =
   const prog = Math.max(0, Math.min(1, (localT - delay) / 0.22));
   const ease = 1 - Math.pow(1 - prog, 3);
   const scaleVal = Math.max(0.15, ease) * extraScale;
+  const circleFill = getCircleColor(iconObj, color, Math.round(delay * 100));
 
   const floatY = Math.sin(t * 3.5 + delay * 10) * 5 * sc;
   ctx.save();
@@ -959,11 +983,16 @@ function drawIconBadge(ctx, iconObj, x, y, radius, color, localT, delay, t, sc =
   ctx.scale(scaleVal, scaleVal);
   ctx.globalAlpha = Math.max(0.2, ease);
 
-  ctx.fillStyle = color + '26';
+  ctx.fillStyle = circleFill;
+  ctx.globalAlpha = Math.max(0.12, ease * 0.28);
   ctx.beginPath(); ctx.arc(0, 0, radius * 1.28, 0, Math.PI * 2); ctx.fill();
 
-  ctx.fillStyle = '#0d192e';
-  ctx.strokeStyle = color;
+  ctx.globalAlpha = Math.max(0.2, ease);
+  const bgGrad = ctx.createRadialGradient(-radius * 0.25, -radius * 0.25, radius * 0.1, 0, 0, radius);
+  bgGrad.addColorStop(0, circleFill);
+  bgGrad.addColorStop(1, '#08101e');
+  ctx.fillStyle = bgGrad;
+  ctx.strokeStyle = circleFill;
   ctx.lineWidth = 3 * sc;
   ctx.beginPath(); ctx.arc(0, 0, radius, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 
@@ -1171,7 +1200,7 @@ function drawFrame(t) {
 
   const validIcons = s.icons;
   const cx = W / 2, cy = 335 * sc;
-  const palette = [currentTheme.c1, currentTheme.c2, currentTheme.c3, currentTheme.c1, currentTheme.c2, currentTheme.c3];
+  const palette = validIcons.map((ic, idx) => getCircleColor(ic, [currentTheme.c1, currentTheme.c2, currentTheme.c3][idx % 3], idx));
 
   if (validIcons.length > 0) {
     if (s.layout === 'network' && validIcons.length >= 2) {
@@ -1237,8 +1266,8 @@ function drawFrame(t) {
       ctx.lineWidth = 2 * sc;
       ctx.beginPath(); ctx.moveTo(cx, cy - 105 * sc); ctx.lineTo(cx, cy + 105 * sc); ctx.stroke();
       ctx.restore();
-      drawIconBadge(ctx, validIcons[0], cx - 105 * sc, cy, 52 * sc, currentTheme.c1, localT, 0.03, t, sc);
-      drawIconBadge(ctx, validIcons[1], cx + 105 * sc, cy, 52 * sc, currentTheme.c2, localT, 0.09, t, sc);
+      drawIconBadge(ctx, validIcons[0], cx - 105 * sc, cy, 52 * sc, palette[0], localT, 0.03, t, sc);
+      drawIconBadge(ctx, validIcons[1], cx + 105 * sc, cy, 52 * sc, palette[1], localT, 0.09, t, sc);
 
     } else if (s.layout === 'cards' && validIcons.length >= 2) {
       const count = Math.min(validIcons.length, 3);
@@ -1265,7 +1294,7 @@ function drawFrame(t) {
       ctx.lineWidth = 3 * sc;
       ctx.beginPath(); ctx.arc(cx, cy, pulseR, 0, Math.PI * 2); ctx.stroke();
       ctx.restore();
-      drawIconBadge(ctx, validIcons[0], cx, cy, 56 * sc, currentTheme.c1, localT, 0.02, t, sc);
+      drawIconBadge(ctx, validIcons[0], cx, cy, 56 * sc, palette[0], localT, 0.02, t, sc);
 
     } else if (s.layout === 'elastic-pop') {
       const bounce = 1 + Math.sin(localT * 11) * Math.exp(-localT * 2.5) * 0.22;
@@ -1291,7 +1320,7 @@ function drawFrame(t) {
       ctx.fillStyle = spot;
       ctx.beginPath(); ctx.arc(cx, cy, 155 * sc, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
-      drawIconBadge(ctx, validIcons[0], cx, cy, 58 * sc, currentTheme.c1, localT, 0.02, t, sc, 0, zoomScale);
+      drawIconBadge(ctx, validIcons[0], cx, cy, 58 * sc, palette[0], localT, 0.02, t, sc, 0, zoomScale);
 
     } else if (s.layout === 'pendulum-swing') {
       const swing = Math.sin(t * 2.8) * 0.25;
@@ -1321,7 +1350,7 @@ function drawFrame(t) {
         ctx.beginPath(); ctx.arc(0, 0, orbitR, 0, Math.PI * 2); ctx.stroke();
         ctx.restore();
       }
-      drawIconBadge(ctx, validIcons[0], cx, cy, 56 * sc, currentTheme.c1, localT, 0.02, t, sc);
+      drawIconBadge(ctx, validIcons[0], cx, cy, 56 * sc, palette[0], localT, 0.02, t, sc);
       const sats = validIcons.slice(1);
       sats.forEach((ic, idx) => {
         const angle = (Math.PI * 2 * idx) / sats.length + t * 0.55;
