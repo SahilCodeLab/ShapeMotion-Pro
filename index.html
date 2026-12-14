@@ -236,7 +236,6 @@ const OUTRO_DURATION = 2.8;
 const OUTRO_STORAGE_KEY = 'sahilcodelab_outro_audio_v1';
 const OUTRO_META_KEY = 'sahilcodelab_outro_meta_v1';
 const BRAND_LOGO_KEY = 'sahilcodelab_brand_logo_v1';
-const GOLDEN_ANGLE = 137.50776405003785;
 
 const CLEAN_EFFECTS = [
   'orbit', 'network', 'cards', 'pipeline', 'bento', 'split',
@@ -273,6 +272,93 @@ const SYNONYMS = {
   morning: 'sun', subah: 'sun', water: 'droplet', paani: 'droplet', workout: 'barbell', walk: 'walk'
 };
 
+// Real brand colors + natural realistic colors for icons inside circular badges
+const REAL_ICON_COLORS = {
+  'brand-instagram': '#e1306c',
+  'brand-youtube': '#ff0033',
+  'brand-google': '#4285f4',
+  'brand-apple': '#cbd5e1',
+  'brand-whatsapp': '#25d366',
+  'brand-github': '#a855f7',
+  'brand-linkedin': '#0a66c2',
+  'brand-twitter': '#1da1f2',
+  'brand-x': '#e2e8f0',
+  'brand-facebook': '#1877f2',
+  'brand-spotify': '#1db954',
+  'brand-telegram': '#26a5e4',
+  'brand-discord': '#5865f2',
+  'brand-tiktok': '#fe2c55',
+  'brand-amazon': '#ff9900',
+  'brand-android': '#3ddc84',
+  'brand-windows': '#00a4ef',
+  'brand-chrome': '#ea4335',
+  'brand-figma': '#f24e1e',
+  'brain': '#ec4899',
+  'currency-rupee': '#22c55e',
+  'cash': '#16a34a',
+  'wallet': '#f59e0b',
+  'building-bank': '#3b82f6',
+  'pig-money': '#f472b6',
+  'calculator': '#06b6d4',
+  'shopping-cart': '#f97316',
+  'credit-card': '#8b5cf6',
+  'clock': '#38bdf8',
+  'stopwatch': '#0ea5e9',
+  'hourglass': '#eab308',
+  'device-mobile': '#60a5fa',
+  'device-laptop': '#818cf8',
+  'camera': '#f43f5e',
+  'headphones': '#a855f7',
+  'video': '#ef4444',
+  'movie': '#ec4899',
+  'wifi': '#3b82f6',
+  'battery-charging': '#22c55e',
+  'briefcase': '#d97706',
+  'award': '#eab308',
+  'trophy': '#facc15',
+  'trending-up': '#10b981',
+  'chart-bar': '#3b82f6',
+  'target': '#ef4444',
+  'target-arrow': '#f43f5e',
+  'focus-2': '#06b6d4',
+  'bulb': '#facc15',
+  'key': '#fbbf24',
+  'wand': '#c084fc',
+  'rocket': '#f97316',
+  'bolt': '#eab308',
+  'robot': '#6366f1',
+  'cpu': '#06b6d4',
+  'code': '#10b981',
+  'tools': '#f59e0b',
+  'database': '#3b82f6',
+  'bell-ringing': '#f59e0b',
+  'moon': '#818cf8',
+  'alert-triangle': '#f59e0b',
+  'flame': '#ef4444',
+  'shield-check': '#10b981',
+  'lock': '#eab308',
+  'world': '#3b82f6',
+  'users': '#60a5fa',
+  'heart': '#ef4444',
+  'heartbeat': '#f43f5e',
+  'sun': '#fbbf24',
+  'droplet': '#38bdf8',
+  'barbell': '#ef4444',
+  'walk': '#34d399',
+  'question-mark': '#a855f7'
+};
+
+function getRealIconColor(iconObj, fallbackColor) {
+  const name = (iconObj && iconObj.name) || '';
+  if (REAL_ICON_COLORS[name]) return REAL_ICON_COLORS[name];
+  if (name.startsWith('brand-')) {
+    let h = 0;
+    for (let i = 0; i < name.length; i++) h = name.charCodeAt(i) + ((h << 5) - h);
+    return `hsl(${Math.abs(h) % 360}, 82%, 54%)`;
+  }
+  return fallbackColor;
+}
+
 let currentTheme = THEMES[0];
 let scenes = [];
 let currentIdx = 0;
@@ -302,27 +388,6 @@ let folderIcons = [];
 let iconMap = new Map();
 let prefixMap = new Map();
 const bakedIconCache = new Map();
-
-function hashName(str) {
-  let h = 2166136261;
-  for (let i = 0; i < str.length; i++) {
-    h ^= str.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return h >>> 0;
-}
-
-function hslColor(h, s, l) {
-  h = ((h % 360) + 360) % 360;
-  return `hsl(${h.toFixed(1)}, ${s}%, ${l}%)`;
-}
-
-function getCircleColor(iconObj, fallbackColor, idx = 0) {
-  const key = (iconObj && iconObj.name) || '';
-  if (!key) return fallbackColor;
-  const hue = (hashName(key) % 360 + idx * GOLDEN_ANGLE) % 360;
-  return hslColor(hue, 84, 46);
-}
 
 function applyBrandLogoDataUrl(dataUrl) {
   if (!dataUrl) {
@@ -473,9 +538,10 @@ function initLocalIcons() {
   $('topIconBadge').textContent = `✅ ${folderIcons.length} ICONS INDEXED`;
 }
 
-function bakeIconBitmap(url) {
+function bakeIconBitmap(url, tintColor = '#ffffff') {
   if (!url) return Promise.resolve(null);
-  if (bakedIconCache.has(url)) return Promise.resolve(bakedIconCache.get(url));
+  const cacheKey = `${url}::${tintColor}`;
+  if (bakedIconCache.has(cacheKey)) return Promise.resolve(bakedIconCache.get(cacheKey));
 
   return fetch(url)
     .then(r => {
@@ -484,15 +550,15 @@ function bakeIconBitmap(url) {
     })
     .then(svgText => new Promise((resolve) => {
       if (!svgText.includes('<svg')) return resolve(null);
-      const whiteSvg = svgText
-        .replace(/stroke="currentColor"/gi, 'stroke="#ffffff"')
-        .replace(/fill="currentColor"/gi, 'fill="#ffffff"')
-        .replace(/fill="#000000"/gi, 'fill="#ffffff"')
-        .replace(/fill="#000"/gi, 'fill="#ffffff"')
-        .replace(/stroke="#000000"/gi, 'stroke="#ffffff"')
-        .replace(/stroke="#000"/gi, 'stroke="#ffffff"');
+      const coloredSvg = svgText
+        .replace(/stroke="currentColor"/gi, `stroke="${tintColor}"`)
+        .replace(/fill="currentColor"/gi, `fill="${tintColor}"`)
+        .replace(/fill="#000000"/gi, `fill="${tintColor}"`)
+        .replace(/fill="#000"/gi, `fill="${tintColor}"`)
+        .replace(/stroke="#000000"/gi, `stroke="${tintColor}"`)
+        .replace(/stroke="#000"/gi, `stroke="${tintColor}"`);
 
-      const blob = new Blob([whiteSvg], { type: 'image/svg+xml' });
+      const blob = new Blob([coloredSvg], { type: 'image/svg+xml' });
       const blobUrl = URL.createObjectURL(blob);
       const im = new Image();
       im.onload = () => {
@@ -504,7 +570,7 @@ function bakeIconBitmap(url) {
         octx.imageSmoothingQuality = 'high';
         octx.drawImage(im, 16, 16, 224, 224);
         URL.revokeObjectURL(blobUrl);
-        bakedIconCache.set(url, off);
+        bakedIconCache.set(cacheKey, off);
         resolve(off);
       };
       im.onerror = () => {
@@ -616,16 +682,25 @@ async function buildScenes() {
 
   if (audioDuration > 0 && rawScenes.length) rawScenes[rawScenes.length - 1].end = +audioDuration.toFixed(2);
 
-  const uniqueUrls = [...new Set(rawScenes.flatMap(s => s.icons.map(ic => ic.url)))];
+  const uniquePairs = [...new Map(
+    rawScenes.flatMap(s => s.icons.map((ic, i) => {
+      const col = getRealIconColor(ic, [currentTheme.c1, currentTheme.c2, currentTheme.c3][i % 3]);
+      return [`${ic.url}::${col}`, { url: ic.url, col }];
+    }))
+  ).values()];
+
   let bakedCount = 0;
-  await Promise.all(uniqueUrls.map(async (url) => {
-    await bakeIconBitmap(url);
+  await Promise.all(uniquePairs.map(async ({ url, col }) => {
+    await bakeIconBitmap(url, col);
     bakedCount++;
-    $('loaderText').textContent = `Pre-Baking Icons (${bakedCount}/${uniqueUrls.length})...`;
+    $('loaderText').textContent = `Pre-Baking Icons (${bakedCount}/${uniquePairs.length})...`;
   }));
 
   rawScenes.forEach(s => {
-    s.icons = s.icons.filter(ic => bakedIconCache.has(ic.url));
+    s.icons = s.icons.filter((ic, i) => {
+      const col = getRealIconColor(ic, [currentTheme.c1, currentTheme.c2, currentTheme.c3][i % 3]);
+      return bakedIconCache.has(`${ic.url}::${col}`);
+    });
     s.tag = s.icons.length > 0 ? `${s.icons.length} ICONS · ${s.layout.toUpperCase()}` : `FX · ${s.layout.toUpperCase()}`;
   });
 
@@ -637,7 +712,7 @@ async function buildScenes() {
   $('buildBtn').disabled = false;
   $('playBtn').disabled = false;
   $('exportBtn').disabled = false;
-  $('buildStatus').textContent = `✅ Ready! ${uniqueUrls.length} icons pre-baked · Total ${getTotalDuration().toFixed(1)}s (incl. Outro).`;
+  $('buildStatus').textContent = `✅ Ready! ${uniquePairs.length} icons pre-baked · Total ${getTotalDuration().toFixed(1)}s (incl. Outro).`;
 
   renderSceneList();
   renderIconGrid($('iconSearch').value);
@@ -825,8 +900,9 @@ function renderIconGrid(query = '') {
     chip.onclick = async () => {
       const s = scenes[currentIdx];
       if (!s || s.icons.length >= 6) return;
-      await bakeIconBitmap(ic.url);
-      if (!bakedIconCache.has(ic.url)) return;
+      const col = getRealIconColor(ic, [currentTheme.c1, currentTheme.c2, currentTheme.c3][s.icons.length % 3]);
+      await bakeIconBitmap(ic.url, col);
+      if (!bakedIconCache.has(`${ic.url}::${col}`)) return;
       s.icons.push({ name: ic.name, fileName: ic.fileName, url: ic.url, word: ic.name });
       s.tag = `${s.icons.length} ICONS · ${s.layout.toUpperCase()}`;
       renderSceneIconPills();
@@ -966,15 +1042,14 @@ function loop() {
   animFrameId = requestAnimationFrame(loop);
 }
 
-// Colorizes only the circular icon background using golden-angle math while keeping the white SVG crisp inside
 function drawIconBadge(ctx, iconObj, x, y, radius, color, localT, delay, t, sc = 1, extraRot = 0, extraScale = 1) {
-  const bitmap = bakedIconCache.get(iconObj.url);
+  const realColor = getRealIconColor(iconObj, color);
+  const bitmap = bakedIconCache.get(`${iconObj.url}::${realColor}`) || bakedIconCache.get(`${iconObj.url}::#ffffff`) || bakedIconCache.get(iconObj.url);
   if (!bitmap) return;
 
   const prog = Math.max(0, Math.min(1, (localT - delay) / 0.22));
   const ease = 1 - Math.pow(1 - prog, 3);
   const scaleVal = Math.max(0.15, ease) * extraScale;
-  const circleFill = getCircleColor(iconObj, color, Math.round(delay * 100));
 
   const floatY = Math.sin(t * 3.5 + delay * 10) * 5 * sc;
   ctx.save();
@@ -983,20 +1058,15 @@ function drawIconBadge(ctx, iconObj, x, y, radius, color, localT, delay, t, sc =
   ctx.scale(scaleVal, scaleVal);
   ctx.globalAlpha = Math.max(0.2, ease);
 
-  ctx.fillStyle = circleFill;
-  ctx.globalAlpha = Math.max(0.12, ease * 0.28);
+  ctx.fillStyle = realColor + '26';
   ctx.beginPath(); ctx.arc(0, 0, radius * 1.28, 0, Math.PI * 2); ctx.fill();
 
-  ctx.globalAlpha = Math.max(0.2, ease);
-  const bgGrad = ctx.createRadialGradient(-radius * 0.25, -radius * 0.25, radius * 0.1, 0, 0, radius);
-  bgGrad.addColorStop(0, circleFill);
-  bgGrad.addColorStop(1, '#08101e');
-  ctx.fillStyle = bgGrad;
-  ctx.strokeStyle = circleFill;
-  ctx.lineWidth = 3 * sc;
+  ctx.fillStyle = '#0d192e';
+  ctx.strokeStyle = realColor;
+  ctx.lineWidth = 3.2 * sc;
   ctx.beginPath(); ctx.arc(0, 0, radius, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 
-  const icoSize = radius * 1.2;
+  const icoSize = radius * 1.22;
   ctx.drawImage(bitmap, -icoSize / 2, -icoSize / 2, icoSize, icoSize);
 
   ctx.restore();
@@ -1200,7 +1270,8 @@ function drawFrame(t) {
 
   const validIcons = s.icons;
   const cx = W / 2, cy = 335 * sc;
-  const palette = validIcons.map((ic, idx) => getCircleColor(ic, [currentTheme.c1, currentTheme.c2, currentTheme.c3][idx % 3], idx));
+  const themeCycle = [currentTheme.c1, currentTheme.c2, currentTheme.c3, currentTheme.c1, currentTheme.c2, currentTheme.c3];
+  const palette = validIcons.map((ic, idx) => getRealIconColor(ic, themeCycle[idx % themeCycle.length]));
 
   if (validIcons.length > 0) {
     if (s.layout === 'network' && validIcons.length >= 2) {
@@ -1290,7 +1361,7 @@ function drawFrame(t) {
     } else if (s.layout === 'pulse-wave') {
       const pulseR = (102 + Math.sin(t * 6) * 14) * sc;
       ctx.save();
-      ctx.strokeStyle = currentTheme.c1 + '66';
+      ctx.strokeStyle = palette[0] + '66';
       ctx.lineWidth = 3 * sc;
       ctx.beginPath(); ctx.arc(cx, cy, pulseR, 0, Math.PI * 2); ctx.stroke();
       ctx.restore();
@@ -1315,7 +1386,7 @@ function drawFrame(t) {
       const zoomScale = 1 + Math.sin(t * 2.4) * 0.12;
       ctx.save();
       const spot = ctx.createRadialGradient(cx, cy, 10 * sc, cx, cy, 155 * sc);
-      spot.addColorStop(0, currentTheme.c2 + '33');
+      spot.addColorStop(0, palette[0] + '33');
       spot.addColorStop(1, 'transparent');
       ctx.fillStyle = spot;
       ctx.beginPath(); ctx.arc(cx, cy, 155 * sc, 0, Math.PI * 2); ctx.fill();
@@ -1354,7 +1425,7 @@ function drawFrame(t) {
       const sats = validIcons.slice(1);
       sats.forEach((ic, idx) => {
         const angle = (Math.PI * 2 * idx) / sats.length + t * 0.55;
-        drawIconBadge(ctx, ic, cx + Math.cos(angle) * orbitR, cy + Math.sin(angle) * orbitR, 36 * sc, palette[(idx + 1) % palette.length], localT, 0.05 + idx * 0.05, t, sc);
+        drawIconBadge(ctx, ic, cx + Math.cos(angle) * orbitR, cy + Math.sin(angle) * orbitR, 36 * sc, palette[idx + 1], localT, 0.05 + idx * 0.05, t, sc);
       });
     }
   }
